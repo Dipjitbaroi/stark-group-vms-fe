@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import 'searchable_driver_dropdown.dart';
 import 'searchable_vehicle_dropdown.dart';
 
 /// Field input/display variants supported by [ModalField].
@@ -12,6 +13,7 @@ enum ModalFieldType {
   dropdown,
   date,
   vehiclePicker,
+  driverPicker,
   fileOrUrl,
 }
 
@@ -522,6 +524,16 @@ class _UnifiedRecordModalState extends State<UnifiedRecordModal>
           hintText: f.hint ?? 'Search vehicle #...',
           allowClear: !f.required,
           clearLabel: 'Unassigned',
+          onChanged: (val) => setState(() => _draft[f.key] = val),
+        );
+
+      case ModalFieldType.driverPicker:
+        return SearchableDriverDropdown(
+          selectedDriverId: _draft[f.key]?.toString(),
+          fallbackDriverLabel: f.displayValue,
+          labelText: f.required ? '${f.label} *' : f.label,
+          hintText: f.hint ?? 'Search available drivers...',
+          allowClear: !f.required,
           onChanged: (val) => setState(() => _draft[f.key] = val),
         );
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/driver.dart';
 import '../state/vms_state.dart';
 import '../theme/app_colors.dart';
+import '../widgets/fleet_kpi_bar.dart';
 import '../widgets/fleet_modals.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/status_badge.dart';
@@ -22,9 +23,9 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = VmsScope.of(context);
-      if (state.drivers.isEmpty) {
-        state.fetchDrivers();
-      }
+      _searchController.text = state.driverSearchQuery;
+      state.fetchDrivers();
+      state.fetchDriverSummary();
       if (state.allVehicles.isEmpty) {
         state.fetchVehicles();
       }
@@ -44,12 +45,47 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isCompact = screenWidth < 900;
 
+    final summary = state.driverSummary;
+
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 28, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Search, Filter & Add Driver Toolbar (Matching Vehicle Table Style)
+          // Dedicated API Driver Analytics KPIs
+          FleetKpiBar(
+            items: [
+              KpiMetricItem(
+                label: 'Total Drivers',
+                value: summary.totalDrivers.toString(),
+                icon: Icons.badge_rounded,
+                color: AppColors.deepBlue,
+              ),
+              KpiMetricItem(
+                label: 'Active Drivers',
+                value: summary.activeDrivers.toString(),
+                icon: Icons.check_circle_rounded,
+                color: AppColors.green,
+                hasDot: true,
+              ),
+              KpiMetricItem(
+                label: 'Assigned to Vehicles',
+                value: summary.assignedDrivers.toString(),
+                icon: Icons.directions_car_rounded,
+                color: AppColors.corporateBlue,
+              ),
+              KpiMetricItem(
+                label: 'License Alerts (<30d)',
+                value: (summary.expiredLicenses + summary.expiringSoonLicenses).toString(),
+                icon: Icons.warning_amber_rounded,
+                color: summary.expiredLicenses > 0 ? AppColors.red : AppColors.amber,
+                hasDot: (summary.expiredLicenses + summary.expiringSoonLicenses) > 0,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Search & Filter Toolbar (Add Driver lives in AppShell top-right header)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -101,17 +137,6 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
                       DropdownMenuItem(value: 'ON_LEAVE', child: Text('On Leave')),
                     ],
                     onChanged: (val) => state.setDriverStatusFilter(val ?? 'All'),
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: () => FleetModals.showDriver(context, null),
-                  icon: const Icon(Icons.person_add_rounded, size: 18),
-                  label: const Text('Add Driver'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.corporateBlue,
-                    foregroundColor: AppColors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -191,25 +216,17 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
             const Icon(Icons.badge_outlined, size: 56, color: AppColors.charcoalMuted),
             const SizedBox(height: 16),
             const Text('No drivers found matching your active search or filters.', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              children: [
-                if (state.driverSearchQuery.isNotEmpty || state.driverStatusFilter != 'All')
-                  TextButton(
-                    onPressed: () {
-                      _searchController.clear();
-                      state.setDriverSearchQuery('');
-                      state.setDriverStatusFilter('All');
-                    },
-                    child: const Text('Reset All Filters'),
-                  ),
-                ElevatedButton(
-                  onPressed: () => FleetModals.showDriver(context, null),
-                  child: const Text('Add New Driver'),
-                ),
-              ],
-            ),
+            if (state.driverSearchQuery.isNotEmpty || state.driverStatusFilter != 'All') ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () {
+                  _searchController.clear();
+                  state.setDriverSearchQuery('');
+                  state.setDriverStatusFilter('All');
+                },
+                child: const Text('Reset All Filters'),
+              ),
+            ],
           ],
         ),
       ),
@@ -528,6 +545,7 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
   }
 
   void _confirmDeleteDriver(BuildContext context, Driver driver) async {
+    final messenger = ScaffoldMessenger.of(context);
     final state = VmsScope.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
@@ -548,13 +566,17 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
     if (confirmed == true) {
       try {
         await state.deleteDriver(driver.id);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: AppColors.charcoal, content: Text('Driver ${driver.name} removed successfully.')),
-        );
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(backgroundColor: AppColors.charcoal, content: Text('Driver ${driver.name} removed successfully.')),
+          );
+        }
       } catch (e) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(backgroundColor: AppColors.red, content: Text('Failed to delete driver: $e')),
-        );
+        if (mounted) {
+          messenger.showSnackBar(
+            SnackBar(backgroundColor: AppColors.red, content: Text('Failed to delete driver: $e')),
+          );
+        }
       }
     }
   }

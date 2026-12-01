@@ -8,11 +8,14 @@ import 'package:vms_web/models/driver.dart';
 import 'package:vms_web/models/maintenance_record.dart';
 import 'package:vms_web/models/vehicle.dart';
 import 'package:vms_web/models/vehicle_document.dart';
+import 'package:vms_web/services/document_api_service.dart';
 import 'package:vms_web/services/driver_api_service.dart';
 import 'package:vms_web/services/maintenance_api_service.dart';
+import 'package:vms_web/services/vehicle_api_service.dart';
 import 'package:vms_web/state/vms_state.dart';
 import 'package:vms_web/widgets/document_expiry_badge.dart';
 import 'package:vms_web/widgets/fleet_modals.dart';
+import 'package:vms_web/widgets/searchable_driver_dropdown.dart';
 import 'package:vms_web/widgets/skeleton_loader.dart';
 import 'package:vms_web/widgets/status_badge.dart';
 import 'package:vms_web/widgets/unified_details_modal.dart';
@@ -36,7 +39,8 @@ void main() {
     expect(find.text('Drivers'), findsWidgets);
     expect(find.text('Documents'), findsWidgets);
     expect(find.text('Maintenance'), findsWidgets);
-    expect(find.text('Register Vehicle'), findsWidgets);
+    expect(find.text('Register Vehicle'), findsNothing);
+    expect(find.text('ASSET REGISTRY'), findsNothing);
   });
 
   testWidgets('VMS App displays login portal by default', (WidgetTester tester) async {
@@ -99,8 +103,16 @@ void main() {
     await tester.tap(find.text('Vehicles').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Register Vehicle'), findsWidgets);
+    expect(find.text('Register Vehicle'), findsOneWidget);
     expect(find.text('Total Fleet Assets'), findsOneWidget);
+    expect(find.text('Company'), findsNothing);
+
+    // Top-right Register Vehicle button opens modal
+    await tester.tap(find.text('Register Vehicle'));
+    await tester.pumpAndSettle();
+    expect(find.byType(UnifiedRecordModal), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('Navigation switches to Drivers screen when tapped', (WidgetTester tester) async {
@@ -116,6 +128,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Driver Management'), findsOneWidget);
+    expect(find.text('Total Drivers'), findsOneWidget);
     expect(find.text('Add Driver'), findsOneWidget);
   });
 
@@ -132,6 +145,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fleet Maintenance Management'), findsOneWidget);
+    expect(find.text('Total Service Jobs'), findsOneWidget);
     expect(find.text('Record Service'), findsOneWidget);
   });
 
@@ -148,7 +162,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Fleet Document Management'), findsOneWidget);
-    expect(find.text('Upload Document'), findsWidgets);
+    expect(find.text('Total Documents'), findsOneWidget);
+    expect(find.text('Upload Document'), findsOneWidget);
+    expect(find.text('Compliance Status'), findsOneWidget);
   });
 
   test('VehicleDocument serializes and deserializes renewDate correctly', () {
@@ -263,18 +279,36 @@ void main() {
     expect(find.text('STK-8421'), findsWidgets);
     expect(find.text('Details'), findsOneWidget);
     expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(find.text('Assigned Driver'), findsOneWidget);
+    expect(find.text('Reassign Driver'), findsNothing);
+    expect(find.text('Unassign'), findsNothing);
+    expect(find.byType(DropdownButtonFormField<String>), findsNothing);
+    expect(find.byType(SearchableDriverDropdown), findsNothing);
 
     await tester.tap(find.byIcon(Icons.edit_outlined));
     await tester.pumpAndSettle();
 
+    expect(find.text('Assigned Driver'), findsOneWidget);
+    expect(find.text('Unassigned (None)'), findsOneWidget);
+    expect(find.byType(SearchableDriverDropdown), findsOneWidget);
     expect(find.text('Save Changes'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
+
+    // Open searchable minimal driver picker modal
+    await tester.ensureVisible(find.byType(SearchableDriverDropdown));
+    await tester.tap(find.byType(SearchableDriverDropdown));
+    await tester.pumpAndSettle();
+    expect(find.text('Select Driver'), findsOneWidget);
+    expect(find.text('AVAILABLE DRIVERS (0)'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pumpAndSettle();
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
 
     expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
     expect(find.text('Save Changes'), findsNothing);
+    expect(find.byType(SearchableDriverDropdown), findsNothing);
   });
 
   testWidgets('Burger menu opens drawer on mobile screens (< 900px)', (WidgetTester tester) async {
@@ -596,5 +630,71 @@ void main() {
     expect(find.text('Save Changes'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
+  });
+
+  test('Dedicated summary DTOs and PaginatedDocumentResponse deserialize correctly', () {
+    final vSummary = VehicleSummary.fromJson({
+      'totalVehicles': 24,
+      'activeVehicles': 18,
+      'maintenanceVehicles': 4,
+      'inactiveVehicles': 2,
+    });
+    expect(vSummary.totalVehicles, 24);
+    expect(vSummary.maintenanceVehicles, 4);
+
+    final dSummary = DriverSummary.fromJson({
+      'totalDrivers': 15,
+      'activeDrivers': 13,
+      'assignedDrivers': 11,
+      'unassignedDrivers': 4,
+      'expiredLicenses': 1,
+      'expiringSoonLicenses': 2,
+    });
+    expect(dSummary.totalDrivers, 15);
+    expect(dSummary.expiredLicenses, 1);
+
+    final docSummary = DocumentSummary.fromJson({
+      'totalDocuments': 40,
+      'expiredDocuments': 3,
+      'expiringSoonDocuments': 5,
+      'validDocuments': 22,
+      'permanentDocuments': 10,
+    });
+    expect(docSummary.totalDocuments, 40);
+    expect(docSummary.permanentDocuments, 10);
+
+    final maintSummary = MaintenanceSummary.fromJson({
+      'totalJobs': 32,
+      'completedJobs': 25,
+      'inProgressJobs': 4,
+      'scheduledJobs': 3,
+      'totalCost': 15800.75,
+    });
+    expect(maintSummary.totalJobs, 32);
+    expect(maintSummary.totalCost, 15800.75);
+
+    final docPage = PaginatedDocumentResponse.fromJson({
+      'content': [
+        {
+          'id': 1,
+          'vehicleId': 10,
+          'vehicleNumber': 'STK-8421',
+          'documentType': 'INSURANCE',
+          'documentNumber': 'INS-100',
+          'fileUrl': 'https://storage.cloud.com/ins.pdf',
+          'expiryStatus': 'VALID',
+          'createdAt': '2026-11-20T10:00:00',
+        },
+      ],
+      'page': 0,
+      'size': 8,
+      'totalElements': 19,
+      'totalPages': 3,
+      'first': true,
+      'last': false,
+    });
+    expect(docPage.content.length, 1);
+    expect(docPage.totalElements, 19);
+    expect(docPage.totalPages, 3);
   });
 }

@@ -54,6 +54,7 @@ class VmsState extends ChangeNotifier {
   int _pageSize = 8;
   int _totalVehiclesCount = 0;
   int _totalPages = 1;
+  VehicleSummary _vehicleSummary = const VehicleSummary();
   final List<Vehicle> _vehicles = [];
   final List<Vehicle> _allVehiclesCache = [];
 
@@ -68,6 +69,7 @@ class VmsState extends ChangeNotifier {
   int _driverPageSize = 8;
   int _totalDriversCount = 0;
   int _driverTotalPages = 1;
+  DriverSummary _driverSummary = const DriverSummary();
   final List<Driver> _drivers = [];
   final List<Driver> _allDriversCache = [];
   final List<Driver> _availableDrivers = [];
@@ -76,6 +78,17 @@ class VmsState extends ChangeNotifier {
   bool _isLoadingDocuments = false;
   String? _documentsError;
   String? _activeDocumentVehicleId;
+  String _docSearchQuery = '';
+  String _docTypeFilter = 'ALL';
+  String _docStatusFilter = 'ALL';
+  String _docVehicleFilter = 'ALL';
+  String _docSortBy = 'id';
+  bool _docSortAscending = false;
+  int _docCurrentPage = 1;
+  int _docPageSize = 8;
+  int _totalDocsCount = 0;
+  int _docTotalPages = 1;
+  DocumentSummary _documentSummary = const DocumentSummary();
   final List<VehicleDocument> _currentVehicleDocuments = [];
   final List<VehicleDocument> _allDocuments = [];
   final List<VehicleDocument> _expiringDocuments = [];
@@ -92,6 +105,7 @@ class VmsState extends ChangeNotifier {
   int _maintenancePageSize = 8;
   int _totalMaintenanceCount = 0;
   int _maintenanceTotalPages = 1;
+  MaintenanceSummary _maintenanceSummary = const MaintenanceSummary();
   final List<MaintenanceRecord> _currentVehicleMaintenance = [];
   final List<MaintenanceRecord> _allMaintenanceRecords = [];
 
@@ -158,6 +172,7 @@ class VmsState extends ChangeNotifier {
   int get driverPageSize => _driverPageSize;
   int get totalDriversCount => _totalDriversCount > 0 ? _totalDriversCount : _drivers.length;
   int get driverTotalPages => _driverTotalPages > 0 ? _driverTotalPages : 1;
+  DriverSummary get driverSummary => _driverSummary;
   List<Driver> get drivers => _allDriversCache.isNotEmpty ? List.unmodifiable(_allDriversCache) : List.unmodifiable(_drivers);
   List<Driver> get paginatedDrivers => List.unmodifiable(_drivers);
   List<Driver> get availableDrivers => List.unmodifiable(_availableDrivers);
@@ -168,13 +183,25 @@ class VmsState extends ChangeNotifier {
   bool get isLoadingDocuments => _isLoadingDocuments;
   String? get documentsError => _documentsError;
   String? get activeDocumentVehicleId => _activeDocumentVehicleId;
+  String get docSearchQuery => _docSearchQuery;
+  String get docTypeFilter => _docTypeFilter;
+  String get docStatusFilter => _docStatusFilter;
+  String get docVehicleFilter => _docVehicleFilter;
+  String get docSortBy => _docSortBy;
+  bool get docSortAscending => _docSortAscending;
+  int get docCurrentPage => _docCurrentPage;
+  int get docPageSize => _docPageSize;
+  int get totalDocsCount => _totalDocsCount > 0 ? _totalDocsCount : _allDocuments.length;
+  int get docTotalPages => _docTotalPages > 0 ? _docTotalPages : 1;
+  DocumentSummary get documentSummary => _documentSummary;
   List<VehicleDocument> get currentVehicleDocuments => List.unmodifiable(_currentVehicleDocuments);
+  List<VehicleDocument> get paginatedDocuments => List.unmodifiable(_allDocuments);
   List<VehicleDocument> get allDocuments => List.unmodifiable(_allDocuments);
   List<VehicleDocument> get expiringDocuments => List.unmodifiable(_expiringDocuments);
-  int get totalDocumentsCount => _allDocuments.length;
-  int get expiredDocumentsCount => _allDocuments.where((d) => d.isExpired).length;
-  int get expiringSoonDocumentsCount => _allDocuments.where((d) => d.isExpiringSoon).length;
-  int get urgentDocumentsCount => _allDocuments.where((d) => d.isExpired || d.isExpiringSoon).length;
+  int get totalDocumentsCount => _documentSummary.totalDocuments;
+  int get expiredDocumentsCount => _documentSummary.expiredDocuments;
+  int get expiringSoonDocumentsCount => _documentSummary.expiringSoonDocuments;
+  int get urgentDocumentsCount => _documentSummary.expiredDocuments + _documentSummary.expiringSoonDocuments;
 
   // Maintenance
   bool get isLoadingMaintenance => _isLoadingMaintenance;
@@ -188,6 +215,7 @@ class VmsState extends ChangeNotifier {
   int get maintenancePageSize => _maintenancePageSize;
   int get totalMaintenanceCount => _totalMaintenanceCount > 0 ? _totalMaintenanceCount : _allMaintenanceRecords.length;
   int get maintenanceTotalPages => _maintenanceTotalPages > 0 ? _maintenanceTotalPages : 1;
+  MaintenanceSummary get maintenanceSummary => _maintenanceSummary;
   List<MaintenanceRecord> get currentVehicleMaintenance => List.unmodifiable(_currentVehicleMaintenance);
   List<MaintenanceRecord> get allMaintenanceRecords => List.unmodifiable(_allMaintenanceRecords);
   List<MaintenanceRecord> get paginatedMaintenanceRecords => List.unmodifiable(_allMaintenanceRecords);
@@ -206,22 +234,27 @@ class VmsState extends ChangeNotifier {
 
   int get totalPages => _totalPages > 0 ? _totalPages : 1;
 
-  // Counts (from server dashboard summary or vehicles)
-  int get totalCount => _totalVehiclesCount > 0 ? _totalVehiclesCount : _vehicles.length;
-  int get activeCount => _dashboardSummary.activeVehicles > 0 ? _dashboardSummary.activeVehicles : _vehicles.where((v) => v.isActive).length;
-  int get maintenanceCount => _dashboardSummary.maintenanceVehicles > 0 ? _dashboardSummary.maintenanceVehicles : _vehicles.where((v) => v.isUnderMaintenance).length;
-  int get inactiveCount => _dashboardSummary.inactiveVehicles > 0 ? _dashboardSummary.inactiveVehicles : _vehicles.where((v) => v.isInactive).length;
+  // Fleet-wide vehicle summary counts sourced from dedicated GET /api/vehicles/summary API
+  VehicleSummary get vehicleSummary => _vehicleSummary;
+  int get totalCount => _vehicleSummary.totalVehicles;
+  int get activeCount => _vehicleSummary.activeVehicles;
+  int get maintenanceCount => _vehicleSummary.maintenanceVehicles;
+  int get inactiveCount => _vehicleSummary.inactiveVehicles;
 
   // --- Initial Mass Load ---
   Future<void> loadAllFleetData() async {
     await Future.wait([
       fetchVehicles(),
+      fetchVehicleSummary(),
       fetchAllVehiclesRaw(),
       fetchDrivers(),
+      fetchDriverSummary(),
       fetchDashboardSummary(),
       fetchExpiringDocuments(),
       fetchAllDocuments(),
+      fetchDocumentSummary(),
       fetchAllMaintenance(),
+      fetchMaintenanceSummary(),
     ]);
   }
 
@@ -283,6 +316,10 @@ class VmsState extends ChangeNotifier {
     _allMaintenanceRecords.clear();
     _expiringDocuments.clear();
     _dashboardSummary = const DashboardSummary();
+    _vehicleSummary = const VehicleSummary();
+    _driverSummary = const DriverSummary();
+    _documentSummary = const DocumentSummary();
+    _maintenanceSummary = const MaintenanceSummary();
     _searchQuery = '';
     _statusFilter = 'All';
     _companyFilter = 'All';
@@ -295,6 +332,13 @@ class VmsState extends ChangeNotifier {
     _totalDriversCount = 0;
     _driverTotalPages = 1;
     _allDriversCache.clear();
+    _docSearchQuery = '';
+    _docTypeFilter = 'ALL';
+    _docStatusFilter = 'ALL';
+    _docVehicleFilter = 'ALL';
+    _docCurrentPage = 1;
+    _totalDocsCount = 0;
+    _docTotalPages = 1;
     _maintenanceSearchQuery = '';
     _maintenanceStatusFilter = 'All';
     _maintenanceCurrentPage = 1;
@@ -359,10 +403,42 @@ class VmsState extends ChangeNotifier {
     }
   }
 
+  Future<void> fetchVehicleSummary() async {
+    try {
+      _vehicleSummary = await _vehicleApiService.getVehicleSummary(token: _authToken);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> fetchDriverSummary() async {
+    try {
+      _driverSummary = await _driverApiService.getDriverSummary(token: _authToken);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> fetchDocumentSummary() async {
+    try {
+      _documentSummary = await _documentApiService.getDocumentSummary(token: _authToken);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> fetchMaintenanceSummary() async {
+    try {
+      _maintenanceSummary = await _maintenanceApiService.getMaintenanceSummary(token: _authToken);
+      notifyListeners();
+    } catch (_) {}
+  }
+
   Future<Vehicle> addVehicle(Vehicle vehicle) async {
     try {
       final created = await _vehicleApiService.createVehicle(vehicle, token: _authToken);
       _vehicles.insert(0, created);
+      fetchVehicles();
+      fetchAllVehiclesRaw();
+      fetchVehicleSummary();
+      fetchDriverSummary();
       fetchDashboardSummary();
       notifyListeners();
       return created;
@@ -385,6 +461,8 @@ class VmsState extends ChangeNotifier {
       } else {
         _vehicles.insert(0, updated);
       }
+      fetchVehicleSummary();
+      fetchDriverSummary();
       fetchDashboardSummary();
       notifyListeners();
       return updated;
@@ -398,6 +476,12 @@ class VmsState extends ChangeNotifier {
     try {
       await _vehicleApiService.deleteVehicle(id, token: _authToken);
       _vehicles.removeWhere((v) => v.id == id);
+      fetchVehicles();
+      fetchAllVehiclesRaw();
+      fetchVehicleSummary();
+      fetchDriverSummary();
+      fetchDocumentSummary();
+      fetchMaintenanceSummary();
       fetchDashboardSummary();
       notifyListeners();
       return true;
@@ -454,19 +538,76 @@ class VmsState extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> fetchAvailableDrivers() async {
+  Future<void> fetchAvailableDrivers({String? search}) async {
     try {
-      final list = await _driverApiService.getAvailableDrivers(token: _authToken);
-      _availableDrivers.clear();
-      _availableDrivers.addAll(list);
-      notifyListeners();
+      final list = await _driverApiService.getAvailableDrivers(search: search, token: _authToken);
+      if (search == null || search.trim().isEmpty) {
+        _availableDrivers.clear();
+        _availableDrivers.addAll(list);
+        notifyListeners();
+      }
     } catch (_) {}
+  }
+
+  /// Queries backend `/api/drivers/available?search=...` with offline fallback to local cache.
+  Future<List<Driver>> searchAvailableDrivers(String query) async {
+    final q = query.trim();
+    try {
+      final list = await _driverApiService.getAvailableDrivers(search: q, token: _authToken);
+      if (q.isEmpty) {
+        _availableDrivers
+          ..clear()
+          ..addAll(list);
+        notifyListeners();
+      }
+      return list;
+    } catch (_) {
+      final source = _availableDrivers.isNotEmpty
+          ? _availableDrivers
+          : drivers.where((d) => d.isActive && !d.hasAssignedVehicle).toList();
+      if (q.isEmpty) return source;
+      final lower = q.toLowerCase();
+      return source.where((d) {
+        return d.name.toLowerCase().contains(lower) ||
+            d.licenseNumber.toLowerCase().contains(lower) ||
+            d.phone.toLowerCase().contains(lower) ||
+            (d.email?.toLowerCase().contains(lower) ?? false);
+      }).toList();
+    }
+  }
+
+  /// Queries backend `/api/vehicles?search=...` with offline fallback to local cache.
+  Future<List<Vehicle>> searchVehiclesForPicker(String query) async {
+    final q = query.trim();
+    try {
+      final list = await _vehicleApiService.getAllVehicles(search: q, token: _authToken);
+      if (q.isEmpty && list.isNotEmpty) {
+        _allVehiclesCache
+          ..clear()
+          ..addAll(list);
+        notifyListeners();
+      }
+      return list;
+    } catch (_) {
+      final source = allVehicles;
+      if (q.isEmpty) return source;
+      final lower = q.toLowerCase();
+      return source.where((v) {
+        return v.vehicleNumber.toLowerCase().contains(lower) ||
+            v.brand.toLowerCase().contains(lower) ||
+            v.model.toLowerCase().contains(lower) ||
+            v.company.toLowerCase().contains(lower) ||
+            v.type.toLowerCase().contains(lower);
+      }).toList();
+    }
   }
 
   Future<Driver> addDriver(Driver driver, {Uint8List? fileBytes, String? fileName}) async {
     final created = await _driverApiService.createDriver(driver, fileBytes: fileBytes, fileName: fileName, token: _authToken);
     _drivers.insert(0, created);
+    fetchDrivers();
     fetchAvailableDrivers();
+    fetchDriverSummary();
     fetchVehicles();
     fetchDashboardSummary();
     notifyListeners();
@@ -477,8 +618,11 @@ class VmsState extends ChangeNotifier {
     final updated = await _driverApiService.updateDriver(driver.id, driver, fileBytes: fileBytes, fileName: fileName, token: _authToken);
     final idx = _drivers.indexWhere((d) => d.id == updated.id);
     if (idx != -1) _drivers[idx] = updated;
+    fetchDrivers();
     fetchAvailableDrivers();
+    fetchDriverSummary();
     fetchVehicles();
+    fetchDashboardSummary();
     notifyListeners();
     return updated;
   }
@@ -486,7 +630,9 @@ class VmsState extends ChangeNotifier {
   Future<void> deleteDriver(String id) async {
     await _driverApiService.deleteDriver(id, token: _authToken);
     _drivers.removeWhere((d) => d.id == id);
+    fetchDrivers();
     fetchAvailableDrivers();
+    fetchDriverSummary();
     fetchVehicles();
     fetchDashboardSummary();
     notifyListeners();
@@ -497,6 +643,8 @@ class VmsState extends ChangeNotifier {
     final idx = _vehicles.indexWhere((v) => v.id == updated.id);
     if (idx != -1) _vehicles[idx] = updated;
     fetchDrivers();
+    fetchAvailableDrivers();
+    fetchDriverSummary();
     fetchDashboardSummary();
     notifyListeners();
     return updated;
@@ -507,6 +655,8 @@ class VmsState extends ChangeNotifier {
     final idx = _vehicles.indexWhere((v) => v.id == updated.id);
     if (idx != -1) _vehicles[idx] = updated;
     fetchDrivers();
+    fetchAvailableDrivers();
+    fetchDriverSummary();
     fetchDashboardSummary();
     notifyListeners();
     return updated;
@@ -564,6 +714,7 @@ class VmsState extends ChangeNotifier {
     fetchVehicles();
     fetchExpiringDocuments();
     fetchAllDocuments();
+    fetchDocumentSummary();
     fetchDashboardSummary();
     notifyListeners();
     return created;
@@ -604,6 +755,8 @@ class VmsState extends ChangeNotifier {
 
     fetchVehicles();
     fetchExpiringDocuments();
+    fetchAllDocuments();
+    fetchDocumentSummary();
     fetchDashboardSummary();
     notifyListeners();
     return updated;
@@ -616,19 +769,40 @@ class VmsState extends ChangeNotifier {
     fetchVehicles();
     fetchExpiringDocuments();
     fetchAllDocuments();
+    fetchDocumentSummary();
     fetchDashboardSummary();
     notifyListeners();
   }
 
-  Future<void> fetchAllDocuments() async {
+  Future<void> fetchAllDocuments({bool resetPage = false}) async {
+    if (resetPage) _docCurrentPage = 1;
     _isLoadingDocuments = true;
     _documentsError = null;
     notifyListeners();
 
     try {
-      final docs = await _documentApiService.getAllDocuments(token: _authToken);
+      final pageResponse = await _documentApiService.getDocumentsPaginated(
+        search: _docSearchQuery,
+        documentType: _docTypeFilter,
+        expiryStatus: _docStatusFilter,
+        vehicleId: _docVehicleFilter,
+        page: _docCurrentPage - 1,
+        size: _docPageSize,
+        sortBy: _docSortBy,
+        sortDir: _docSortAscending ? 'asc' : 'desc',
+        token: _authToken,
+      );
       _allDocuments.clear();
-      _allDocuments.addAll(docs);
+      _allDocuments.addAll(pageResponse.content);
+      _totalDocsCount = pageResponse.totalElements;
+      _docTotalPages = pageResponse.totalPages > 0 ? pageResponse.totalPages : 1;
+    } on ApiException catch (e) {
+      if (e.isUnauthorized) {
+        logout();
+        _documentsError = 'Your session has expired. Please sign in again.';
+        return;
+      }
+      _documentsError = e.message;
     } catch (_) {
       _documentsError = 'Failed to load fleet documents.';
     } finally {
@@ -708,6 +882,8 @@ class VmsState extends ChangeNotifier {
     _allMaintenanceRecords.insert(0, created);
     fetchAllMaintenance();
     fetchVehicles();
+    fetchVehicleSummary();
+    fetchMaintenanceSummary();
     fetchDashboardSummary();
     notifyListeners();
     return created;
@@ -720,6 +896,8 @@ class VmsState extends ChangeNotifier {
     final allIdx = _allMaintenanceRecords.indexWhere((m) => m.id == updated.id);
     if (allIdx != -1) _allMaintenanceRecords[allIdx] = updated;
     fetchVehicles();
+    fetchVehicleSummary();
+    fetchMaintenanceSummary();
     fetchDashboardSummary();
     notifyListeners();
     return updated;
@@ -731,6 +909,8 @@ class VmsState extends ChangeNotifier {
     _allMaintenanceRecords.removeWhere((m) => m.id == id);
     fetchAllMaintenance();
     fetchVehicles();
+    fetchVehicleSummary();
+    fetchMaintenanceSummary();
     fetchDashboardSummary();
     notifyListeners();
   }
@@ -887,6 +1067,66 @@ class VmsState extends ChangeNotifier {
       _maintenancePageSize = size;
       _maintenanceCurrentPage = 1;
       fetchAllMaintenance();
+    }
+  }
+
+  // --- Document Search, Filter, Sort, Pagination Controls (Delegated to Server) ---
+  void setDocumentSearchQuery(String query) {
+    _docSearchQuery = query;
+    _docCurrentPage = 1;
+    fetchAllDocuments();
+  }
+
+  void setDocumentTypeFilter(String type) {
+    _docTypeFilter = type;
+    _docCurrentPage = 1;
+    fetchAllDocuments();
+  }
+
+  void setDocumentStatusFilter(String status) {
+    _docStatusFilter = status;
+    _docCurrentPage = 1;
+    fetchAllDocuments();
+  }
+
+  void setDocumentVehicleFilter(String vehicleId) {
+    _docVehicleFilter = vehicleId;
+    _docCurrentPage = 1;
+    fetchAllDocuments();
+  }
+
+  void resetDocumentFilters() {
+    _docSearchQuery = '';
+    _docTypeFilter = 'ALL';
+    _docStatusFilter = 'ALL';
+    _docVehicleFilter = 'ALL';
+    _docCurrentPage = 1;
+    fetchAllDocuments();
+  }
+
+  void setDocumentSorting(String sortBy) {
+    if (_docSortBy == sortBy) {
+      _docSortAscending = !_docSortAscending;
+    } else {
+      _docSortBy = sortBy;
+      _docSortAscending = true;
+    }
+    _docCurrentPage = 1;
+    fetchAllDocuments();
+  }
+
+  void setDocumentPage(int page) {
+    if (page >= 1 && page <= _docTotalPages && page != _docCurrentPage) {
+      _docCurrentPage = page;
+      fetchAllDocuments();
+    }
+  }
+
+  void setDocumentPageSize(int size) {
+    if (_docPageSize != size) {
+      _docPageSize = size;
+      _docCurrentPage = 1;
+      fetchAllDocuments();
     }
   }
 }

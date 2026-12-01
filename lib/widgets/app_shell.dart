@@ -9,7 +9,6 @@ enum AppShellNav {
   drivers,
   documents,
   maintenance,
-  register,
 }
 
 /// The core layout shell for Stark Group VMS.
@@ -198,7 +197,6 @@ class _AppShellState extends State<AppShell> {
                     nav: AppShellNav.vehicles,
                     label: 'Vehicles',
                     icon: Icons.directions_car_rounded,
-                    count: vmsState.totalCount,
                     isDrawer: isDrawer,
                   ),
                   const SizedBox(height: 4),
@@ -207,7 +205,6 @@ class _AppShellState extends State<AppShell> {
                     nav: AppShellNav.drivers,
                     label: 'Drivers',
                     icon: Icons.badge_rounded,
-                    count: vmsState.totalDriversCount,
                     isDrawer: isDrawer,
                   ),
                   const SizedBox(height: 4),
@@ -216,8 +213,6 @@ class _AppShellState extends State<AppShell> {
                     nav: AppShellNav.documents,
                     label: 'Documents',
                     icon: Icons.folder_shared_rounded,
-                    count: vmsState.totalDocumentsCount > 0 ? vmsState.totalDocumentsCount : null,
-                    warningCount: vmsState.urgentDocumentsCount > 0 ? vmsState.urgentDocumentsCount : null,
                     isDrawer: isDrawer,
                   ),
                   const SizedBox(height: 4),
@@ -226,27 +221,6 @@ class _AppShellState extends State<AppShell> {
                     nav: AppShellNav.maintenance,
                     label: 'Maintenance',
                     icon: Icons.build_rounded,
-                    count: vmsState.maintenanceCount > 0 ? vmsState.maintenanceCount : null,
-                    isDrawer: isDrawer,
-                  ),
-                  const SizedBox(height: 16),
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    child: Text(
-                      'ASSET REGISTRY',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFFA5C2DE),
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                  ),
-                  _buildNavItem(
-                    context: context,
-                    nav: AppShellNav.register,
-                    label: 'Register Vehicle',
-                    icon: Icons.add_circle_outline_rounded,
                     isDrawer: isDrawer,
                   ),
                 ],
@@ -351,8 +325,6 @@ class _AppShellState extends State<AppShell> {
     required AppShellNav nav,
     required String label,
     required IconData icon,
-    int? count,
-    int? warningCount,
     required bool isDrawer,
   }) {
     final bool isSelected = widget.currentNav == nav;
@@ -397,48 +369,6 @@ class _AppShellState extends State<AppShell> {
                   ),
                 ),
               ),
-              if (count != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppColors.corporateBlue
-                        : AppColors.white.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    count.toString(),
-                    style: const TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.white,
-                    ),
-                  ),
-                ),
-              if (warningCount != null && warningCount > 0)
-                Container(
-                  margin: const EdgeInsets.only(left: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: AppColors.red,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.warning_amber_rounded, size: 11, color: AppColors.white),
-                      const SizedBox(width: 2),
-                      Text(
-                        warningCount.toString(),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: AppColors.white,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
             ],
           ),
         ),

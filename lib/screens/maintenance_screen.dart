@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/maintenance_record.dart';
 import '../state/vms_state.dart';
 import '../theme/app_colors.dart';
+import '../widgets/fleet_kpi_bar.dart';
 import '../widgets/fleet_modals.dart';
 import '../widgets/skeleton_loader.dart';
 
@@ -25,6 +26,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
       final state = VmsScope.of(context);
       _searchController.text = state.maintenanceSearchQuery;
       state.fetchAllMaintenance();
+      state.fetchMaintenanceSummary();
       if (state.allVehicles.isEmpty) state.fetchVehicles();
     });
   }
@@ -42,12 +44,47 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isCompact = screenWidth < 900;
 
+    final summary = state.maintenanceSummary;
+
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 28, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Search, Filter & Record Service Toolbar (Matching Vehicle & Driver Style)
+          // Dedicated API Maintenance Analytics KPIs
+          FleetKpiBar(
+            items: [
+              KpiMetricItem(
+                label: 'Total Service Jobs',
+                value: summary.totalJobs.toString(),
+                icon: Icons.build_rounded,
+                color: AppColors.deepBlue,
+              ),
+              KpiMetricItem(
+                label: 'Completed Jobs',
+                value: summary.completedJobs.toString(),
+                icon: Icons.check_circle_rounded,
+                color: AppColors.green,
+                hasDot: true,
+              ),
+              KpiMetricItem(
+                label: 'Active / Scheduled',
+                value: (summary.inProgressJobs + summary.scheduledJobs).toString(),
+                icon: Icons.pending_actions_rounded,
+                color: AppColors.purple,
+                hasDot: true,
+              ),
+              KpiMetricItem(
+                label: 'Total Fleet Spend',
+                value: '\$${summary.totalCost.toStringAsFixed(0)}',
+                icon: Icons.attach_money_rounded,
+                color: AppColors.corporateBlue,
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+
+          // Search & Filter Toolbar (Record Service lives in AppShell top-right header)
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -99,17 +136,6 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
                       DropdownMenuItem(value: 'SCHEDULED', child: Text('Scheduled')),
                     ],
                     onChanged: (val) => state.setMaintenanceStatusFilter(val ?? 'All'),
-                  ),
-                ),
-                ElevatedButton.icon(
-                  onPressed: () => FleetModals.showMaintenance(context, null),
-                  icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Record Service'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.corporateBlue,
-                    foregroundColor: AppColors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
                 ),
               ],
@@ -185,25 +211,17 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
             const Icon(Icons.build_circle_outlined, size: 56, color: AppColors.charcoalMuted),
             const SizedBox(height: 16),
             const Text('No maintenance records found matching your active filters.', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              children: [
-                if (state.maintenanceSearchQuery.isNotEmpty || state.maintenanceStatusFilter != 'All')
-                  TextButton(
-                    onPressed: () {
-                      _searchController.clear();
-                      state.setMaintenanceSearchQuery('');
-                      state.setMaintenanceStatusFilter('All');
-                    },
-                    child: const Text('Reset All Filters'),
-                  ),
-                ElevatedButton(
-                  onPressed: () => FleetModals.showMaintenance(context, null),
-                  child: const Text('Record Service'),
-                ),
-              ],
-            ),
+            if (state.maintenanceSearchQuery.isNotEmpty || state.maintenanceStatusFilter != 'All') ...[
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () {
+                  _searchController.clear();
+                  state.setMaintenanceSearchQuery('');
+                  state.setMaintenanceStatusFilter('All');
+                },
+                child: const Text('Reset All Filters'),
+              ),
+            ],
           ],
         ),
       ),

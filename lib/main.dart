@@ -1,17 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'models/vehicle.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/document_management_screen.dart';
 import 'screens/driver_management_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/maintenance_screen.dart';
-import 'screens/register_edit_vehicle_screen.dart';
 import 'screens/vehicle_list_screen.dart';
 import 'state/vms_state.dart';
-import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_shell.dart';
+import 'widgets/fleet_modals.dart';
 import 'widgets/primary_button.dart';
 import 'widgets/skeleton_loader.dart';
 
@@ -71,8 +69,6 @@ class _VmsAppState extends State<VmsApp> {
 enum _ActiveView {
   dashboard,
   vehicleList,
-  registerVehicle,
-  editVehicle,
   drivers,
   documents,
   maintenance,
@@ -87,25 +83,16 @@ class VmsRootRouter extends StatefulWidget {
 }
 
 class _VmsRootRouterState extends State<VmsRootRouter> {
-  Vehicle? _selectedVehicleForEdit;
-  bool _isInlineEditVehicle = false;
-
   _ActiveView _parseView(String name) {
-    if (_isInlineEditVehicle) return _ActiveView.editVehicle;
     for (final v in _ActiveView.values) {
       if (v.name == name) return v;
     }
     return _ActiveView.dashboard;
   }
 
-  void _selectView(_ActiveView view, {Vehicle? editVehicle}) {
-    setState(() {
-      _selectedVehicleForEdit = editVehicle;
-      _isInlineEditVehicle = view == _ActiveView.editVehicle;
-    });
-    if (view != _ActiveView.editVehicle) {
-      VmsScope.of(context).setActiveViewName(view.name);
-    }
+  void _selectView(_ActiveView view) {
+    VmsScope.of(context).setActiveViewName(view.name);
+    setState(() {});
   }
 
   void _navigateToDashboard() => _selectView(_ActiveView.dashboard);
@@ -113,8 +100,6 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
   void _navigateToDrivers() => _selectView(_ActiveView.drivers);
   void _navigateToMaintenance() => _selectView(_ActiveView.maintenance);
   void _navigateToDocuments() => _selectView(_ActiveView.documents);
-  void _navigateToRegister() => _selectView(_ActiveView.registerVehicle);
-  void _navigateToEdit(Vehicle vehicle) => _selectView(_ActiveView.editVehicle, editVehicle: vehicle);
 
   @override
   Widget build(BuildContext context) {
@@ -154,26 +139,15 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
       case _ActiveView.maintenance:
         activeNav = AppShellNav.maintenance;
         break;
-      case _ActiveView.registerVehicle:
-        activeNav = AppShellNav.register;
-        break;
-      case _ActiveView.editVehicle:
-        activeNav = AppShellNav.vehicles;
-        break;
     }
 
-    // Build the corresponding view and header configuration
+    // Build the corresponding view and header configuration (top-right primary add/create per page)
     switch (currentView) {
       case _ActiveView.dashboard:
         return AppShell(
           currentNav: activeNav,
           title: 'Fleet Operations Dashboard',
           subtitle: 'Live fleet performance, asset compliance, and maintenance overview',
-          primaryAction: PrimaryButton(
-            label: 'Register Vehicle',
-            icon: Icons.add_rounded,
-            onPressed: _navigateToRegister,
-          ),
           onNavSelected: _handleNavSelection,
           child: DashboardScreen(
             onNavigateToVehicles: _navigateToVehicles,
@@ -189,9 +163,9 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
           title: 'Driver Management',
           subtitle: 'Manage commercial licenses, assignments, and driver availability',
           primaryAction: PrimaryButton(
-            label: 'Register Vehicle',
-            icon: Icons.add_rounded,
-            onPressed: _navigateToRegister,
+            label: 'Add Driver',
+            icon: Icons.person_add_rounded,
+            onPressed: () => FleetModals.showDriver(context, null),
           ),
           onNavSelected: _handleNavSelection,
           child: const DriverManagementScreen(),
@@ -203,9 +177,13 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
           title: 'Fleet Document Management',
           subtitle: 'Regulatory compliance, renewal schedules, and document vault',
           primaryAction: PrimaryButton(
-            label: 'Register Vehicle',
+            label: 'Upload Document',
             icon: Icons.add_rounded,
-            onPressed: _navigateToRegister,
+            onPressed: () => FleetModals.showDocument(
+              context,
+              null,
+              presetVehicleId: vmsState.docVehicleFilter != 'ALL' ? vmsState.docVehicleFilter : null,
+            ),
           ),
           onNavSelected: _handleNavSelection,
           child: const DocumentManagementScreen(),
@@ -217,67 +195,12 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
           title: 'Fleet Maintenance Management',
           subtitle: 'Full maintenance history, cost monitoring, and scheduled servicing',
           primaryAction: PrimaryButton(
-            label: 'Register Vehicle',
+            label: 'Record Service',
             icon: Icons.add_rounded,
-            onPressed: _navigateToRegister,
+            onPressed: () => FleetModals.showMaintenance(context, null),
           ),
           onNavSelected: _handleNavSelection,
           child: const MaintenanceScreen(),
-        );
-
-      case _ActiveView.registerVehicle:
-        return AppShell(
-          currentNav: activeNav,
-          title: 'Register Vehicle',
-          subtitle: 'Add a new transport asset to the Stark Group fleet',
-          primaryAction: OutlinedButton.icon(
-            onPressed: _navigateToVehicles,
-            icon: const Icon(Icons.arrow_back_rounded, size: 16),
-            label: const Text('Back to Fleet'),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.border, width: 1),
-              foregroundColor: AppColors.charcoal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-          onNavSelected: _handleNavSelection,
-          child: RegisterEditVehicleScreen(
-            vehicleToEdit: null,
-            onFinished: _navigateToVehicles,
-            onCancel: _navigateToVehicles,
-          ),
-        );
-
-      case _ActiveView.editVehicle:
-        final vehicle = _selectedVehicleForEdit;
-        final vehicleNumber = vehicle?.vehicleNumber ?? '';
-
-        return AppShell(
-          currentNav: activeNav,
-          title: 'Edit Vehicle: $vehicleNumber',
-          subtitle: 'Modify specifications, status, and driver assignment for $vehicleNumber',
-          primaryAction: OutlinedButton.icon(
-            onPressed: _navigateToVehicles,
-            icon: const Icon(Icons.arrow_back_rounded, size: 16),
-            label: const Text('Back to Fleet'),
-            style: OutlinedButton.styleFrom(
-              side: const BorderSide(color: AppColors.border, width: 1),
-              foregroundColor: AppColors.charcoal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-          onNavSelected: _handleNavSelection,
-          child: RegisterEditVehicleScreen(
-            vehicleToEdit: vehicle,
-            onFinished: _navigateToVehicles,
-            onCancel: _navigateToVehicles,
-          ),
         );
 
       case _ActiveView.vehicleList:
@@ -288,13 +211,10 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
           primaryAction: PrimaryButton(
             label: 'Register Vehicle',
             icon: Icons.add_rounded,
-            onPressed: _navigateToRegister,
+            onPressed: () => FleetModals.showVehicle(context, null),
           ),
           onNavSelected: _handleNavSelection,
-          child: VehicleListScreen(
-            onRegisterVehicle: _navigateToRegister,
-            onEditVehicle: _navigateToEdit,
-          ),
+          child: const VehicleListScreen(),
         );
     }
   }
@@ -315,9 +235,6 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
         break;
       case AppShellNav.maintenance:
         _navigateToMaintenance();
-        break;
-      case AppShellNav.register:
-        _navigateToRegister();
         break;
     }
   }

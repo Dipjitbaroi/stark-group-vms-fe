@@ -47,6 +47,29 @@ class PaginatedVehicleResponse {
   }
 }
 
+class VehicleSummary {
+  final int totalVehicles;
+  final int activeVehicles;
+  final int maintenanceVehicles;
+  final int inactiveVehicles;
+
+  const VehicleSummary({
+    this.totalVehicles = 0,
+    this.activeVehicles = 0,
+    this.maintenanceVehicles = 0,
+    this.inactiveVehicles = 0,
+  });
+
+  factory VehicleSummary.fromJson(Map<String, dynamic> json) {
+    return VehicleSummary(
+      totalVehicles: (json['totalVehicles'] as num?)?.toInt() ?? 0,
+      activeVehicles: (json['activeVehicles'] as num?)?.toInt() ?? 0,
+      maintenanceVehicles: (json['maintenanceVehicles'] as num?)?.toInt() ?? 0,
+      inactiveVehicles: (json['inactiveVehicles'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 /// Network service for Vehicle domain REST endpoints.
 class VehicleApiService {
   final http.Client _client;
@@ -314,6 +337,22 @@ class VehicleApiService {
         statusCode: 0,
         message: 'Network error communicating with VMS server during deletion.',
       );
+    }
+  }
+
+  /// Fetch fleet-wide vehicle counts from dedicated summary endpoint: GET /api/vehicles/summary
+  Future<VehicleSummary> getVehicleSummary({String? token}) async {
+    final url = ApiConfig.uri('vehicles/summary');
+    try {
+      final response = await _client.get(url, headers: ApiConfig.headers(token));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return VehicleSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException.fromResponse(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(statusCode: 0, message: 'Failed to fetch vehicle summary.');
     }
   }
 }

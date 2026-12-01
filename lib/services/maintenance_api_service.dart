@@ -46,6 +46,32 @@ class PaginatedMaintenanceResponse {
   }
 }
 
+class MaintenanceSummary {
+  final int totalJobs;
+  final int completedJobs;
+  final int inProgressJobs;
+  final int scheduledJobs;
+  final double totalCost;
+
+  const MaintenanceSummary({
+    this.totalJobs = 0,
+    this.completedJobs = 0,
+    this.inProgressJobs = 0,
+    this.scheduledJobs = 0,
+    this.totalCost = 0.0,
+  });
+
+  factory MaintenanceSummary.fromJson(Map<String, dynamic> json) {
+    return MaintenanceSummary(
+      totalJobs: (json['totalJobs'] as num?)?.toInt() ?? 0,
+      completedJobs: (json['completedJobs'] as num?)?.toInt() ?? 0,
+      inProgressJobs: (json['inProgressJobs'] as num?)?.toInt() ?? 0,
+      scheduledJobs: (json['scheduledJobs'] as num?)?.toInt() ?? 0,
+      totalCost: (json['totalCost'] as num?)?.toDouble() ?? 0.0,
+    );
+  }
+}
+
 class MaintenanceApiService {
   final http.Client _client;
 
@@ -193,6 +219,22 @@ class MaintenanceApiService {
       rethrow;
     } catch (e) {
       throw ApiException(statusCode: 0, message: 'Failed to delete maintenance record.');
+    }
+  }
+
+  /// Fetch maintenance statistics from dedicated endpoint: GET /api/maintenance/summary
+  Future<MaintenanceSummary> getMaintenanceSummary({String? token}) async {
+    final url = ApiConfig.uri('maintenance/summary');
+    try {
+      final response = await _client.get(url, headers: ApiConfig.headers(token));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return MaintenanceSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException.fromResponse(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(statusCode: 0, message: 'Failed to fetch maintenance summary.');
     }
   }
 }

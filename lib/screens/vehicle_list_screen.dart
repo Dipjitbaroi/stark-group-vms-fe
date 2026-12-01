@@ -3,30 +3,14 @@ import '../models/vehicle.dart';
 import '../state/vms_state.dart';
 import '../theme/app_colors.dart';
 import '../widgets/confirmation_dialog.dart';
-import '../widgets/delete_button.dart';
-import '../widgets/document_expiry_badge.dart';
-import '../widgets/empty_state_card.dart';
+import '../widgets/fleet_kpi_bar.dart';
+import '../widgets/fleet_modals.dart';
 import '../widgets/skeleton_loader.dart';
 import '../widgets/status_badge.dart';
-import '../widgets/fleet_modals.dart';
 
 /// Vehicle List Screen for Stark Group VMS.
-/// Incorporates all advanced fleet features:
-/// - Feature #5: Status Management (Active, Inactive, Maintenance)
-/// - Feature #6: Vehicle Search (primarily Vehicle #, Brand, Model, Driver, etc.)
-/// - Feature #7: Filtering, Sorting & Server/Client Pagination
-/// - Feature #1 & #2: Document health indicators & Document upload modal
-/// - Feature #3 & #4: Maintenance history inspection & service logging
-/// - Feature #9: Assigned Driver visibility & assignment controls
 class VehicleListScreen extends StatefulWidget {
-  final VoidCallback onRegisterVehicle;
-  final ValueChanged<Vehicle> onEditVehicle;
-
-  const VehicleListScreen({
-    super.key,
-    required this.onRegisterVehicle,
-    required this.onEditVehicle,
-  });
+  const VehicleListScreen({super.key});
 
   @override
   State<VehicleListScreen> createState() => _VehicleListScreenState();
@@ -41,9 +25,10 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         final state = VmsScope.of(context);
-        if (state.allVehicles.isEmpty && !state.isLoadingVehicles) {
-          state.loadAllFleetData();
+        if (state.paginatedVehicles.isEmpty && !state.isLoadingVehicles) {
+          state.fetchVehicles();
         }
+        state.fetchVehicleSummary();
       }
     });
   }
@@ -184,7 +169,6 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                 _searchController.clear();
                 state.setSearchQuery('');
                 state.setStatusFilter('All');
-                state.setCompanyFilter('All');
                 state.setTypeFilter('All');
               },
               child: const Text('Reset All Filters'),
@@ -195,59 +179,38 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
     );
   }
 
-  // KPI Metrics with Maintenance status (Feature #5)
+  // KPI Metrics sourced strictly from dedicated GET /api/vehicles/summary
   Widget _buildKpiMetrics(VmsState state, bool isCompact) {
-    return Wrap(
-      spacing: 16,
-      runSpacing: 12,
-      children: [
-        _kpiItem('Total Fleet Assets', state.totalCount.toString(), Icons.directions_car_rounded, AppColors.deepBlue),
-        _kpiItem('Active Units', state.activeCount.toString(), Icons.check_circle_rounded, AppColors.green, hasDot: true),
-        _kpiItem('Under Maintenance', state.maintenanceCount.toString(), Icons.build_rounded, AppColors.purple, hasDot: true),
-        _kpiItem('Inactive / Standby', state.inactiveCount.toString(), Icons.pause_circle_outline_rounded, AppColors.neutralStatusText),
+    final summary = state.vehicleSummary;
+    return FleetKpiBar(
+      items: [
+        KpiMetricItem(
+          label: 'Total Fleet Assets',
+          value: summary.totalVehicles.toString(),
+          icon: Icons.directions_car_rounded,
+          color: AppColors.deepBlue,
+        ),
+        KpiMetricItem(
+          label: 'Active Units',
+          value: summary.activeVehicles.toString(),
+          icon: Icons.check_circle_rounded,
+          color: AppColors.green,
+          hasDot: true,
+        ),
+        KpiMetricItem(
+          label: 'Under Maintenance',
+          value: summary.maintenanceVehicles.toString(),
+          icon: Icons.build_rounded,
+          color: AppColors.purple,
+          hasDot: true,
+        ),
+        KpiMetricItem(
+          label: 'Inactive / Standby',
+          value: summary.inactiveVehicles.toString(),
+          icon: Icons.pause_circle_outline_rounded,
+          color: AppColors.neutralStatusText,
+        ),
       ],
-    );
-  }
-
-  Widget _kpiItem(String title, String count, IconData icon, Color color, {bool hasDot = false}) {
-    return Container(
-      width: 200,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(6)),
-            child: Icon(icon, color: color, size: 20),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(title, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary)),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    if (hasDot) ...[
-                      Container(width: 6, height: 6, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-                      const SizedBox(width: 6),
-                    ],
-                    Text(count, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -298,24 +261,6 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                 DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
               ],
               onChanged: (val) => state.setStatusFilter(val ?? 'All'),
-            ),
-          ),
-
-          // Company Filter
-          SizedBox(
-            width: 190,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: state.companyFilter,
-              decoration: const InputDecoration(
-                labelText: 'Company',
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
-              items: [
-                const DropdownMenuItem(value: 'All', child: Text('All Companies')),
-                ...Vehicle.standardCompanies.map((c) => DropdownMenuItem(value: c, child: Text(c, overflow: TextOverflow.ellipsis))),
-              ],
-              onChanged: (val) => state.setCompanyFilter(val ?? 'All'),
             ),
           ),
 

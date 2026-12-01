@@ -35,144 +35,175 @@ class FleetModals {
   }
 
   // ---------------------------------------------------------------------------
-  // 1. VEHICLE MODAL (View/Edit + Driver Assignment + Documents & Maintenance Tabs)
+  // 1. VEHICLE MODAL (View / Edit / Register + Driver Assignment + Tabs)
   // ---------------------------------------------------------------------------
-  static Future<void> showVehicle(BuildContext context, Vehicle vehicle) {
-    Vehicle current = vehicle;
+  static Future<bool?> showVehicle(BuildContext context, Vehicle? vehicle) {
+    Vehicle? current = vehicle;
+    final isCreate = current == null;
     bool initialized = false;
-    bool isAssigningDriver = false;
 
-    return _showScopedModal<void>(context, (ctx, state, setModalState) {
+    return _showScopedModal<bool>(context, (ctx, state, setModalState) {
           if (!initialized) {
             initialized = true;
             WidgetsBinding.instance.addPostFrameCallback((_) {
-              state.fetchDocumentsForVehicle(current.id);
-              state.fetchMaintenanceForVehicle(current.id);
+              if (!isCreate) {
+                state.fetchDocumentsForVehicle(current!.id);
+                state.fetchMaintenanceForVehicle(current!.id);
+              }
+              state.fetchAvailableDrivers();
               if (state.drivers.isEmpty) {
-                state.fetchAvailableDrivers();
+                state.fetchAllDriversRaw();
               }
             });
           }
 
-          // Keep `current` synchronized with latest list item when e.g. driver assigned or doc added
-          final matched = [...state.paginatedVehicles, ...state.allVehicles]
-              .where((v) => v.id == current.id)
-              .toList();
-          if (matched.isNotEmpty) {
-            current = matched.first;
+          if (!isCreate) {
+            final matched = [...state.paginatedVehicles, ...state.allVehicles]
+                .where((v) => v.id == current!.id)
+                .toList();
+            if (matched.isNotEmpty) {
+              current = matched.first;
+            }
           }
 
+          final v = current;
+
           return UnifiedRecordModal(
-            title: current.vehicleNumber,
-            subtitle: '${current.brand} ${current.model} · ${current.company}',
+            title: isCreate ? 'Register Vehicle' : v!.vehicleNumber,
+            subtitle: isCreate
+                ? 'Add new transport asset and optional driver assignment'
+                : '${v!.brand} ${v.model} · ${v.company}',
             icon: Icons.directions_car_filled_rounded,
-            statusBadge: StatusBadge(status: current.status),
+            statusBadge: isCreate ? null : StatusBadge(status: v!.status),
+            isCreateMode: isCreate,
+            createButtonLabel: 'Register Vehicle',
             fieldsBuilder: (_) => [
               ModalField(
                 key: 'vehicleNumber',
                 label: 'Vehicle Number',
-                value: current.vehicleNumber,
+                value: v?.vehicleNumber ?? '',
                 required: true,
                 uppercase: true,
+                hint: 'e.g., STK-8421',
               ),
               ModalField(
                 key: 'company',
                 label: 'Company',
                 type: ModalFieldType.dropdown,
-                value: current.company,
-                options: _withExisting(Vehicle.standardCompanies, current.company),
+                value: v?.company ?? Vehicle.standardCompanies.first,
+                options: _withExisting(Vehicle.standardCompanies, v?.company),
                 required: true,
               ),
               ModalField(
                 key: 'type',
                 label: 'Vehicle Type',
                 type: ModalFieldType.dropdown,
-                value: current.type,
-                options: _withExisting(Vehicle.standardTypes, current.type),
+                value: v?.type ?? Vehicle.standardTypes.first,
+                options: _withExisting(Vehicle.standardTypes, v?.type),
                 required: true,
               ),
               ModalField(
                 key: 'status',
                 label: 'Operational Status',
                 type: ModalFieldType.dropdown,
-                value: current.status,
-                options: _withExisting(Vehicle.standardStatuses, current.status),
+                value: v?.status ?? Vehicle.standardStatuses.first,
+                options: _withExisting(Vehicle.standardStatuses, v?.status),
                 required: true,
               ),
               ModalField(
                 key: 'brand',
                 label: 'Brand',
-                value: current.brand,
+                value: v?.brand ?? '',
                 required: true,
+                hint: 'e.g., Volvo, Scania, Toyota',
               ),
               ModalField(
                 key: 'model',
                 label: 'Model',
-                value: current.model,
+                value: v?.model ?? '',
                 required: true,
+                hint: 'e.g., FH16 750',
               ),
+              if (!isCreate)
+                ModalField(
+                  key: 'assignedDriverView',
+                  label: 'Assigned Driver',
+                  value: v!.hasDriver
+                      ? '${v.driverName}${v.driverPhone != null ? ' · ${v.driverPhone}' : ''}'
+                      : 'Unassigned',
+                  valueColor: v.hasDriver ? AppColors.charcoal : AppColors.charcoalMuted,
+                  visibleInEdit: false,
+                ),
               ModalField(
-                key: 'createdAt',
-                label: 'Registered On',
-                value: _formatDate(current.createdAt),
-                visibleInEdit: false,
+                key: 'driverId',
+                label: 'Assigned Driver',
+                type: ModalFieldType.driverPicker,
+                value: v?.driverId,
+                displayValue: (!isCreate && v!.hasDriver)
+                    ? '${v.driverName}${v.driverLicenseNumber != null ? ' (${v.driverLicenseNumber})' : ''}'
+                    : null,
+                visibleInView: false,
               ),
+              if (!isCreate)
+                ModalField(
+                  key: 'createdAt',
+                  label: 'Registered On',
+                  value: _formatDate(v!.createdAt),
+                  visibleInEdit: false,
+                ),
             ],
             onSave: (values, _) async {
-              final updated = current.copyWith(
-                vehicleNumber: (values['vehicleNumber'] ?? '').toString().toUpperCase(),
-                company: (values['company'] ?? current.company).toString(),
-                type: (values['type'] ?? current.type).toString(),
-                status: (values['status'] ?? current.status).toString(),
-                brand: (values['brand'] ?? current.brand).toString(),
-                model: (values['model'] ?? current.model).toString(),
-              );
-              final saved = await state.updateVehicle(updated);
-              setModalState(() => current = saved);
-              return 'Vehicle ${saved.vehicleNumber} updated';
+              final rawDriverId = (values['driverId'] ?? '').toString().trim();
+              if (isCreate) {
+                final payload = Vehicle(
+                  id: '',
+                  vehicleNumber: (values['vehicleNumber'] ?? '').toString().toUpperCase(),
+                  company: (values['company'] ?? Vehicle.standardCompanies.first).toString(),
+                  type: (values['type'] ?? Vehicle.standardTypes.first).toString(),
+                  status: (values['status'] ?? Vehicle.standardStatuses.first).toString(),
+                  brand: (values['brand'] ?? '').toString(),
+                  model: (values['model'] ?? '').toString(),
+                  driverId: rawDriverId.isEmpty ? null : rawDriverId,
+                  createdAt: DateTime.now(),
+                );
+                final created = await state.addVehicle(payload);
+                return 'Vehicle ${created.vehicleNumber} registered';
+              } else {
+                final updated = v!.copyWith(
+                  vehicleNumber: (values['vehicleNumber'] ?? '').toString().toUpperCase(),
+                  company: (values['company'] ?? v.company).toString(),
+                  type: (values['type'] ?? v.type).toString(),
+                  status: (values['status'] ?? v.status).toString(),
+                  brand: (values['brand'] ?? v.brand).toString(),
+                  model: (values['model'] ?? v.model).toString(),
+                );
+                var saved = await state.updateVehicle(updated);
+
+                final oldDriverId = (v.driverId ?? '').trim();
+                if (rawDriverId != oldDriverId) {
+                  saved = rawDriverId.isEmpty
+                      ? await state.unassignDriver(saved.id)
+                      : await state.assignDriver(saved.id, rawDriverId);
+                }
+
+                setModalState(() => current = saved);
+                return 'Vehicle ${saved.vehicleNumber} updated';
+              }
             },
-            viewExtraSection: (context) => _VehicleDriverAssignmentCard(
-              vehicle: current,
-              isBusy: isAssigningDriver,
-              onAssign: (driverId) async {
-                setModalState(() => isAssigningDriver = true);
-                try {
-                  final updated = await state.assignDriver(current.id, driverId);
-                  if (context.mounted) {
-                    setModalState(() => current = updated);
-                  }
-                } finally {
-                  if (context.mounted) {
-                    setModalState(() => isAssigningDriver = false);
-                  }
-                }
-              },
-              onUnassign: () async {
-                setModalState(() => isAssigningDriver = true);
-                try {
-                  final updated = await state.unassignDriver(current.id);
-                  if (context.mounted) {
-                    setModalState(() => current = updated);
-                  }
-                } finally {
-                  if (context.mounted) {
-                    setModalState(() => isAssigningDriver = false);
-                  }
-                }
-              },
-            ),
-            subTabs: [
-              ModalTab(
-                label: 'Docs (${state.currentVehicleDocuments.length})',
-                icon: Icons.description_outlined,
-                builder: (tabCtx) => _buildVehicleDocumentsTab(tabCtx, state, current),
-              ),
-              ModalTab(
-                label: 'Service (${state.currentVehicleMaintenance.length})',
-                icon: Icons.build_outlined,
-                builder: (tabCtx) => _buildVehicleMaintenanceTab(tabCtx, state, current),
-              ),
-            ],
+            subTabs: isCreate
+                ? const []
+                : [
+                    ModalTab(
+                      label: 'Docs (${state.currentVehicleDocuments.length})',
+                      icon: Icons.description_outlined,
+                      builder: (tabCtx) => _buildVehicleDocumentsTab(tabCtx, state, v!),
+                    ),
+                    ModalTab(
+                      label: 'Service (${state.currentVehicleMaintenance.length})',
+                      icon: Icons.build_outlined,
+                      builder: (tabCtx) => _buildVehicleMaintenanceTab(tabCtx, state, v!),
+                    ),
+                  ],
           );
     });
   }
@@ -791,103 +822,6 @@ class FleetModals {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: AppColors.white),
             child: const Text('Delete'),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Minimal Driver Assignment card embedded cleanly inside Vehicle overview.
-class _VehicleDriverAssignmentCard extends StatelessWidget {
-  final Vehicle vehicle;
-  final bool isBusy;
-  final Future<void> Function(String driverId) onAssign;
-  final Future<void> Function() onUnassign;
-
-  const _VehicleDriverAssignmentCard({
-    required this.vehicle,
-    required this.isBusy,
-    required this.onAssign,
-    required this.onUnassign,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final state = VmsScope.of(context);
-    final selectableDrivers = state.drivers
-        .where((d) => d.id == vehicle.driverId || d.assignedVehicleId == null || d.assignedVehicleId!.isEmpty)
-        .toList();
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.person_outline_rounded, size: 16, color: AppColors.deepBlue),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'Assigned Driver',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.deepBlue),
-                ),
-              ),
-              if (vehicle.hasDriver)
-                TextButton(
-                  onPressed: isBusy ? null : onUnassign,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.red,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: const Text('Unassign', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (vehicle.hasDriver)
-            Text(
-              '${vehicle.driverName}${vehicle.driverPhone != null ? ' · ${vehicle.driverPhone}' : ''}',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.charcoal),
-            )
-          else
-            const Text(
-              'No driver currently assigned',
-              style: TextStyle(fontSize: 12, color: AppColors.charcoalMuted),
-            ),
-          if (selectableDrivers.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: selectableDrivers.any((d) => d.id == vehicle.driverId) ? vehicle.driverId : null,
-              isExpanded: true,
-              decoration: const InputDecoration(
-                isDense: true,
-                labelText: 'Reassign Driver',
-                border: OutlineInputBorder(),
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-              ),
-              items: selectableDrivers
-                  .map((d) => DropdownMenuItem(
-                        value: d.id,
-                        child: Text('${d.name} (${d.licenseNumber})', overflow: TextOverflow.ellipsis),
-                      ))
-                  .toList(),
-              onChanged: isBusy
-                  ? null
-                  : (id) {
-                      if (id != null && id != vehicle.driverId) {
-                        onAssign(id);
-                      }
-                    },
-            ),
-          ],
         ],
       ),
     );

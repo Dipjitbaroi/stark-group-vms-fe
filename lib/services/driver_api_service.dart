@@ -47,6 +47,35 @@ class PaginatedDriverResponse {
   }
 }
 
+class DriverSummary {
+  final int totalDrivers;
+  final int activeDrivers;
+  final int assignedDrivers;
+  final int unassignedDrivers;
+  final int expiredLicenses;
+  final int expiringSoonLicenses;
+
+  const DriverSummary({
+    this.totalDrivers = 0,
+    this.activeDrivers = 0,
+    this.assignedDrivers = 0,
+    this.unassignedDrivers = 0,
+    this.expiredLicenses = 0,
+    this.expiringSoonLicenses = 0,
+  });
+
+  factory DriverSummary.fromJson(Map<String, dynamic> json) {
+    return DriverSummary(
+      totalDrivers: (json['totalDrivers'] as num?)?.toInt() ?? 0,
+      activeDrivers: (json['activeDrivers'] as num?)?.toInt() ?? 0,
+      assignedDrivers: (json['assignedDrivers'] as num?)?.toInt() ?? 0,
+      unassignedDrivers: (json['unassignedDrivers'] as num?)?.toInt() ?? 0,
+      expiredLicenses: (json['expiredLicenses'] as num?)?.toInt() ?? 0,
+      expiringSoonLicenses: (json['expiringSoonLicenses'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
 class DriverApiService {
   final http.Client _client;
 
@@ -125,8 +154,11 @@ class DriverApiService {
     }
   }
 
-  Future<List<Driver>> getAvailableDrivers({String? token}) async {
-    final url = ApiConfig.uri('drivers/available');
+  Future<List<Driver>> getAvailableDrivers({String? search, String? token}) async {
+    final baseUri = ApiConfig.uri('drivers/available');
+    final url = (search != null && search.trim().isNotEmpty)
+        ? baseUri.replace(queryParameters: {'search': search.trim()})
+        : baseUri;
     try {
       final response = await _client.get(url, headers: ApiConfig.headers(token));
       if (response.statusCode >= 200 && response.statusCode < 300) {
@@ -285,6 +317,22 @@ class DriverApiService {
       rethrow;
     } catch (e) {
       throw ApiException(statusCode: 0, message: 'Failed to delete driver.');
+    }
+  }
+
+  /// Fetch driver analytics summary from dedicated endpoint: GET /api/drivers/summary
+  Future<DriverSummary> getDriverSummary({String? token}) async {
+    final url = ApiConfig.uri('drivers/summary');
+    try {
+      final response = await _client.get(url, headers: ApiConfig.headers(token));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return DriverSummary.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException.fromResponse(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(statusCode: 0, message: 'Failed to fetch driver summary.');
     }
   }
 }
