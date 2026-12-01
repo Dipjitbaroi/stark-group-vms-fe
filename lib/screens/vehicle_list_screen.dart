@@ -79,17 +79,17 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
     final isCompact = screenWidth < 900;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 28, vertical: 24),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 28, vertical: isCompact ? 14 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // KPI Metric Summary Bar
           _buildKpiMetrics(state, isCompact),
-          const SizedBox(height: 20),
+          SizedBox(height: isCompact ? 14 : 20),
 
           // Search and Filters Bar
-          _buildSearchAndFilterBar(state, isCompact),
-          const SizedBox(height: 16),
+          _buildSearchAndFilterBar(state),
+          SizedBox(height: isCompact ? 12 : 16),
 
           // Vehicle Records Container
           if (state.isLoadingVehicles)
@@ -215,74 +215,37 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
   }
 
   // Search & Filter Bar (Feature #6 Search, Feature #7 Filter)
-  Widget _buildSearchAndFilterBar(VmsState state, bool isCompact) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          // Search input (primarily vehicleNumber)
-          SizedBox(
-            width: isCompact ? double.infinity : 280,
-            child: TextField(
-              controller: _searchController,
-              onChanged: (val) => state.setSearchQuery(val),
-              decoration: InputDecoration(
-                hintText: 'Search Vehicle #, Brand, Driver...',
-                prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.charcoalMuted),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
-              ),
-            ),
-          ),
-
-          // Status Filter (All, Active, Inactive, Maintenance)
-          SizedBox(
-            width: 170,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: state.statusFilter,
-              decoration: const InputDecoration(
-                labelText: 'Status',
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'All', child: Text('All Statuses')),
-                DropdownMenuItem(value: 'Active', child: Text('Active')),
-                DropdownMenuItem(value: 'Maintenance', child: Text('Maintenance')),
-                DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
-              ],
-              onChanged: (val) => state.setStatusFilter(val ?? 'All'),
-            ),
-          ),
-
-          // Type Filter
-          SizedBox(
-            width: 180,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: state.typeFilter,
-              decoration: const InputDecoration(
-                labelText: 'Type',
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
-              items: [
-                const DropdownMenuItem(value: 'All', child: Text('All Types')),
-                ...Vehicle.standardTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis))),
-              ],
-              onChanged: (val) => state.setTypeFilter(val ?? 'All'),
-            ),
-          ),
-        ],
-      ),
+  Widget _buildSearchAndFilterBar(VmsState state) {
+    return FleetFilterBar(
+      searchController: _searchController,
+      searchHint: 'Search Vehicle #, Brand, Driver...',
+      onSearchChanged: state.setSearchQuery,
+      onClearSearch: () {
+        _searchController.clear();
+        state.setSearchQuery('');
+      },
+      filters: [
+        FilterDropdownConfig(
+          label: 'Status',
+          value: state.statusFilter,
+          items: const [
+            DropdownMenuItem(value: 'All', child: Text('All Statuses', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'Active', child: Text('Active', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'Maintenance', child: Text('Maintenance', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'Inactive', child: Text('Inactive', overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (val) => state.setStatusFilter(val ?? 'All'),
+        ),
+        FilterDropdownConfig(
+          label: 'Type',
+          value: state.typeFilter,
+          items: [
+            const DropdownMenuItem(value: 'All', child: Text('All Types', overflow: TextOverflow.ellipsis)),
+            ...Vehicle.standardTypes.map((t) => DropdownMenuItem(value: t, child: Text(t, overflow: TextOverflow.ellipsis))),
+          ],
+          onChanged: (val) => state.setTypeFilter(val ?? 'All'),
+        ),
+      ],
     );
   }
 
@@ -510,52 +473,13 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
 
   // Pagination Controls (Feature #7 - Server-Side Paginated)
   Widget _buildPaginationControls(VmsState state) {
-    final current = state.currentPage;
-    final total = state.totalPages;
-    final totalElements = state.totalVehiclesCount;
-
-    final startCount = totalElements == 0 ? 0 : ((current - 1) * state.pageSize) + 1;
-    final endCount = (current * state.pageSize > totalElements) ? totalElements : (current * state.pageSize);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            'Showing $startCount–$endCount of $totalElements vehicles',
-            style: const TextStyle(fontSize: 12, color: AppColors.charcoalSecondary),
-          ),
-          Row(
-            children: [
-              OutlinedButton.icon(
-                onPressed: current > 1 ? () => state.setPage(current - 1) : null,
-                icon: const Icon(Icons.chevron_left_rounded, size: 16),
-                label: const Text('Previous'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: AppColors.corporateBlueTint, borderRadius: BorderRadius.circular(6)),
-                child: Text('Page $current of $total', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.deepBlue)),
-              ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                onPressed: current < total ? () => state.setPage(current + 1) : null,
-                icon: const Icon(Icons.chevron_right_rounded, size: 16),
-                label: const Text('Next'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return ServerPaginationBar(
+      entityLabel: 'vehicles',
+      currentPage: state.currentPage,
+      totalPages: state.totalPages,
+      pageSize: state.pageSize,
+      totalElements: state.totalVehiclesCount,
+      onPageChanged: state.setPage,
     );
   }
 }

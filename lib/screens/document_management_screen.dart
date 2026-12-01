@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/vehicle_document.dart';
 import '../state/vms_state.dart';
 import '../theme/app_colors.dart';
-import 'package:flutter/services.dart';
 import '../widgets/document_expiry_badge.dart';
 import '../widgets/fleet_kpi_bar.dart';
 import '../widgets/fleet_modals.dart';
-import '../widgets/searchable_vehicle_dropdown.dart';
 import '../widgets/skeleton_loader.dart';
 
 /// Fleet Document Management Screen standardized with:
@@ -63,7 +62,7 @@ class _DocumentManagementScreenState extends State<DocumentManagementScreen> {
       },
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 28, vertical: 24),
+        padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 28, vertical: isCompact ? 14 : 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -109,11 +108,11 @@ class _DocumentManagementScreenState extends State<DocumentManagementScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            SizedBox(height: isCompact ? 14 : 20),
 
-            // Search & Filters Toolbar (Matching Vehicles, Drivers, Maintenance)
-            _buildFilterBar(state, isCompact),
-            const SizedBox(height: 16),
+            // Mobile-Responsive Search & Filters Toolbar (No Vehicle Filter)
+            _buildFilterBar(state),
+            SizedBox(height: isCompact ? 12 : 16),
 
             // Documents Data Table & Server-Side Pagination
             if (state.isLoadingDocuments)
@@ -154,101 +153,43 @@ class _DocumentManagementScreenState extends State<DocumentManagementScreen> {
     );
   }
 
-  Widget _buildFilterBar(VmsState state, bool isCompact) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 12,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          SizedBox(
-            width: isCompact ? double.infinity : 270,
-            child: TextField(
-              controller: _searchController,
-              onChanged: (val) => state.setDocumentSearchQuery(val),
-              decoration: InputDecoration(
-                hintText: 'Search Vehicle #, Ref #, Notes...',
-                prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.charcoalMuted),
-                suffixIcon: _searchController.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 16),
-                        onPressed: () {
-                          _searchController.clear();
-                          state.setDocumentSearchQuery('');
-                        },
-                      )
-                    : null,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(6),
-                  borderSide: const BorderSide(color: AppColors.border),
-                ),
+  Widget _buildFilterBar(VmsState state) {
+    return FleetFilterBar(
+      searchController: _searchController,
+      searchHint: 'Search Vehicle #, Ref #, Notes...',
+      onSearchChanged: state.setDocumentSearchQuery,
+      onClearSearch: () {
+        _searchController.clear();
+        state.setDocumentSearchQuery('');
+      },
+      filters: [
+        FilterDropdownConfig(
+          label: 'Document Type',
+          value: state.docTypeFilter,
+          items: [
+            const DropdownMenuItem(value: 'ALL', child: Text('All Types', overflow: TextOverflow.ellipsis)),
+            ...VehicleDocument.standardTypes.map(
+              (t) => DropdownMenuItem(
+                value: t,
+                child: Text(VehicleDocument.formatDocumentType(t), overflow: TextOverflow.ellipsis),
               ),
             ),
-          ),
-          SizedBox(
-            width: 195,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: state.docTypeFilter,
-              decoration: const InputDecoration(
-                labelText: 'Document Type',
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
-              items: [
-                const DropdownMenuItem(value: 'ALL', child: Text('All Document Types')),
-                ...VehicleDocument.standardTypes.map(
-                  (t) => DropdownMenuItem(
-                    value: t,
-                    child: Text(VehicleDocument.formatDocumentType(t), overflow: TextOverflow.ellipsis),
-                  ),
-                ),
-              ],
-              onChanged: (val) => state.setDocumentTypeFilter(val ?? 'ALL'),
-            ),
-          ),
-          SizedBox(
-            width: 175,
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              value: state.docStatusFilter,
-              decoration: const InputDecoration(
-                labelText: 'Compliance Status',
-                contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
-              items: const [
-                DropdownMenuItem(value: 'ALL', child: Text('All Statuses')),
-                DropdownMenuItem(value: 'EXPIRED', child: Text('Expired')),
-                DropdownMenuItem(value: 'EXPIRING_SOON', child: Text('Expiring Soon')),
-                DropdownMenuItem(value: 'VALID', child: Text('Valid')),
-                DropdownMenuItem(value: 'PERMANENT', child: Text('Permanent')),
-              ],
-              onChanged: (val) => state.setDocumentStatusFilter(val ?? 'ALL'),
-            ),
-          ),
-          SizedBox(
-            width: isCompact ? double.infinity : 250,
-            child: SearchableVehicleDropdown(
-              selectedVehicleId: state.docVehicleFilter,
-              labelText: 'Vehicle Filter',
-              hintText: 'All Fleet Vehicles',
-              allowAll: true,
-              allLabel: 'All Vehicles',
-              onChanged: (val) => state.setDocumentVehicleFilter(val ?? 'ALL'),
-            ),
-          ),
-        ],
-      ),
+          ],
+          onChanged: (val) => state.setDocumentTypeFilter(val ?? 'ALL'),
+        ),
+        FilterDropdownConfig(
+          label: 'Compliance Status',
+          value: state.docStatusFilter,
+          items: const [
+            DropdownMenuItem(value: 'ALL', child: Text('All Statuses', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'EXPIRED', child: Text('Expired', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'EXPIRING_SOON', child: Text('Expiring Soon', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'VALID', child: Text('Valid', overflow: TextOverflow.ellipsis)),
+            DropdownMenuItem(value: 'PERMANENT', child: Text('Permanent', overflow: TextOverflow.ellipsis)),
+          ],
+          onChanged: (val) => state.setDocumentStatusFilter(val ?? 'ALL'),
+        ),
+      ],
     );
   }
 

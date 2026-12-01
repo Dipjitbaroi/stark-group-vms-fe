@@ -48,7 +48,7 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
     final summary = state.driverSummary;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 28, vertical: 24),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 28, vertical: isCompact ? 14 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -83,66 +83,32 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: isCompact ? 14 : 20),
 
-          // Search & Filter Toolbar (Add Driver lives in AppShell top-right header)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(
-                  width: isCompact ? double.infinity : 300,
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (val) => state.setDriverSearchQuery(val),
-                    decoration: InputDecoration(
-                      hintText: 'Search driver name, license #, phone...',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.charcoalMuted),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 16),
-                              onPressed: () {
-                                _searchController.clear();
-                                state.setDriverSearchQuery('');
-                              },
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: 170,
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: state.driverStatusFilter,
-                    decoration: const InputDecoration(
-                      labelText: 'Status',
-                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'All', child: Text('All Statuses')),
-                      DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
-                      DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive')),
-                      DropdownMenuItem(value: 'ON_LEAVE', child: Text('On Leave')),
-                    ],
-                    onChanged: (val) => state.setDriverStatusFilter(val ?? 'All'),
-                  ),
-                ),
-              ],
-            ),
+          // Mobile-Responsive Search & Filter Toolbar
+          FleetFilterBar(
+            searchController: _searchController,
+            searchHint: 'Search driver name, license #, phone...',
+            onSearchChanged: state.setDriverSearchQuery,
+            onClearSearch: () {
+              _searchController.clear();
+              state.setDriverSearchQuery('');
+            },
+            filters: [
+              FilterDropdownConfig(
+                label: 'Status',
+                value: state.driverStatusFilter,
+                items: const [
+                  DropdownMenuItem(value: 'All', child: Text('All Statuses', overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'ACTIVE', child: Text('Active', overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive', overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'ON_LEAVE', child: Text('On Leave', overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (val) => state.setDriverStatusFilter(val ?? 'All'),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: isCompact ? 12 : 16),
 
           // Drivers Table & Server-Side Pagination
           if (state.isLoadingDrivers)
@@ -491,56 +457,13 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
   }
 
   Widget _buildPaginationControls(VmsState state) {
-    final current = state.driverCurrentPage;
-    final total = state.driverTotalPages;
-    final totalElements = state.totalDriversCount;
-
-    final startCount = totalElements == 0 ? 0 : ((current - 1) * state.driverPageSize) + 1;
-    final endCount = (current * state.driverPageSize > totalElements) ? totalElements : (current * state.driverPageSize);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            'Showing $startCount–$endCount of $totalElements drivers',
-            style: const TextStyle(fontSize: 12, color: AppColors.charcoalSecondary),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              OutlinedButton.icon(
-                onPressed: current > 1 ? () => state.setDriverPage(current - 1) : null,
-                icon: const Icon(Icons.chevron_left_rounded, size: 16),
-                label: const Text('Previous'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: AppColors.corporateBlueTint, borderRadius: BorderRadius.circular(6)),
-                child: Text('Page $current of $total', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.deepBlue)),
-              ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                onPressed: current < total ? () => state.setDriverPage(current + 1) : null,
-                icon: const Icon(Icons.chevron_right_rounded, size: 16),
-                label: const Text('Next'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return ServerPaginationBar(
+      entityLabel: 'drivers',
+      currentPage: state.driverCurrentPage,
+      totalPages: state.driverTotalPages,
+      pageSize: state.driverPageSize,
+      totalElements: state.totalDriversCount,
+      onPageChanged: state.setDriverPage,
     );
   }
 

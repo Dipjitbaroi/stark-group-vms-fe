@@ -179,11 +179,7 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
           primaryAction: PrimaryButton(
             label: 'Upload Document',
             icon: Icons.add_rounded,
-            onPressed: () => FleetModals.showDocument(
-              context,
-              null,
-              presetVehicleId: vmsState.docVehicleFilter != 'ALL' ? vmsState.docVehicleFilter : null,
-            ),
+            onPressed: () => FleetModals.showDocument(context, null),
           ),
           onNavSelected: _handleNavSelection,
           child: const DocumentManagementScreen(),

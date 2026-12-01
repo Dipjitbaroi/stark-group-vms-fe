@@ -47,7 +47,7 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
     final summary = state.maintenanceSummary;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 28, vertical: 24),
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 28, vertical: isCompact ? 14 : 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -82,66 +82,32 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          SizedBox(height: isCompact ? 14 : 20),
 
-          // Search & Filter Toolbar (Record Service lives in AppShell top-right header)
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: AppColors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                SizedBox(
-                  width: isCompact ? double.infinity : 300,
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: (v) => state.setMaintenanceSearchQuery(v),
-                    decoration: InputDecoration(
-                      hintText: 'Search vehicle #, service type, or vendor...',
-                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.charcoalMuted),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 16),
-                              onPressed: () {
-                                _searchController.clear();
-                                state.setMaintenanceSearchQuery('');
-                              },
-                            )
-                          : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  width: isCompact ? double.infinity : 190,
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    value: state.maintenanceStatusFilter,
-                    decoration: const InputDecoration(
-                      labelText: 'Status',
-                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    ),
-                    items: const [
-                      DropdownMenuItem(value: 'All', child: Text('All Statuses')),
-                      DropdownMenuItem(value: 'COMPLETED', child: Text('Completed')),
-                      DropdownMenuItem(value: 'IN_PROGRESS', child: Text('In Progress')),
-                      DropdownMenuItem(value: 'SCHEDULED', child: Text('Scheduled')),
-                    ],
-                    onChanged: (val) => state.setMaintenanceStatusFilter(val ?? 'All'),
-                  ),
-                ),
-              ],
-            ),
+          // Mobile-Responsive Search & Filter Toolbar
+          FleetFilterBar(
+            searchController: _searchController,
+            searchHint: 'Search vehicle #, service type, or vendor...',
+            onSearchChanged: state.setMaintenanceSearchQuery,
+            onClearSearch: () {
+              _searchController.clear();
+              state.setMaintenanceSearchQuery('');
+            },
+            filters: [
+              FilterDropdownConfig(
+                label: 'Status',
+                value: state.maintenanceStatusFilter,
+                items: const [
+                  DropdownMenuItem(value: 'All', child: Text('All Statuses', overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'COMPLETED', child: Text('Completed', overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'IN_PROGRESS', child: Text('In Progress', overflow: TextOverflow.ellipsis)),
+                  DropdownMenuItem(value: 'SCHEDULED', child: Text('Scheduled', overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (val) => state.setMaintenanceStatusFilter(val ?? 'All'),
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          SizedBox(height: isCompact ? 12 : 16),
 
           // Maintenance Logs Table & Pagination
           if (state.isLoadingMaintenance)
@@ -415,56 +381,13 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   }
 
   Widget _buildPaginationControls(VmsState state) {
-    final current = state.maintenanceCurrentPage;
-    final total = state.maintenanceTotalPages;
-    final totalElements = state.totalMaintenanceCount;
-
-    final startCount = totalElements == 0 ? 0 : ((current - 1) * state.maintenancePageSize) + 1;
-    final endCount = (current * state.maintenancePageSize > totalElements) ? totalElements : (current * state.maintenancePageSize);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text(
-            'Showing $startCount–$endCount of $totalElements maintenance records',
-            style: const TextStyle(fontSize: 12, color: AppColors.charcoalSecondary),
-          ),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              OutlinedButton.icon(
-                onPressed: current > 1 ? () => state.setMaintenancePage(current - 1) : null,
-                icon: const Icon(Icons.chevron_left_rounded, size: 16),
-                label: const Text('Previous'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: AppColors.corporateBlueTint, borderRadius: BorderRadius.circular(6)),
-                child: Text('Page $current of $total', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.deepBlue)),
-              ),
-              const SizedBox(width: 10),
-              OutlinedButton.icon(
-                onPressed: current < total ? () => state.setMaintenancePage(current + 1) : null,
-                icon: const Icon(Icons.chevron_right_rounded, size: 16),
-                label: const Text('Next'),
-                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return ServerPaginationBar(
+      entityLabel: 'maintenance records',
+      currentPage: state.maintenanceCurrentPage,
+      totalPages: state.maintenanceTotalPages,
+      pageSize: state.maintenancePageSize,
+      totalElements: state.totalMaintenanceCount,
+      onPageChanged: state.setMaintenancePage,
     );
   }
 

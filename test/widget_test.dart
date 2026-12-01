@@ -697,4 +697,36 @@ void main() {
     expect(docPage.totalElements, 19);
     expect(docPage.totalPages, 3);
   });
+
+  testWidgets('KPI cards and filter bars render cleanly on 390px mobile viewport without Vehicle Filter on Documents',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const VmsApp(startAuthenticated: true));
+    await tester.pumpAndSettle();
+
+    Future<void> openNavFromDrawer(String label) async {
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await openNavFromDrawer('Documents');
+    expect(find.text('Total Documents'), findsOneWidget);
+    expect(find.text('Document Type'), findsOneWidget);
+    expect(find.text('Compliance Status'), findsOneWidget);
+    expect(find.text('Vehicle Filter'), findsNothing);
+
+    await openNavFromDrawer('Vehicles');
+    expect(find.text('Total Fleet Assets'), findsOneWidget);
+
+    await openNavFromDrawer('Drivers');
+    expect(find.text('Total Drivers'), findsOneWidget);
+
+    await openNavFromDrawer('Maintenance');
+    expect(find.text('Total Service Jobs'), findsOneWidget);
+  });
 }
