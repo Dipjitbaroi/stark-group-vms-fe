@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import 'attachment_tiles.dart';
 import 'searchable_driver_dropdown.dart';
 import 'searchable_vehicle_dropdown.dart';
 
@@ -34,6 +35,7 @@ class ModalField {
   final String? prefixText;
   final Color? valueColor;
   final String? displayValue;
+  final Future<void> Function()? onRemoveAttachment;
 
   const ModalField({
     required this.key,
@@ -51,6 +53,7 @@ class ModalField {
     this.prefixText,
     this.valueColor,
     this.displayValue,
+    this.onRemoveAttachment,
   });
 }
 
@@ -349,6 +352,9 @@ class _UnifiedRecordModalState extends State<UnifiedRecordModal>
 
   Widget _buildViewGrid(List<ModalField> fields) {
     final visibleFields = fields.where((f) => f.visibleInView).toList();
+    final regularFields = visibleFields.where((f) => f.type != ModalFieldType.fileOrUrl).toList();
+    final attachmentFields = visibleFields.where((f) => f.type == ModalFieldType.fileOrUrl).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -360,7 +366,7 @@ class _UnifiedRecordModalState extends State<UnifiedRecordModal>
             return Wrap(
               spacing: spacing,
               runSpacing: 14,
-              children: visibleFields.map((f) {
+              children: regularFields.map((f) {
                 final textVal = f.displayValue ?? _formatFieldValue(f);
                 return SizedBox(
                   width: itemW,
@@ -387,6 +393,17 @@ class _UnifiedRecordModalState extends State<UnifiedRecordModal>
             );
           },
         ),
+        for (final af in attachmentFields) ...[
+          const SizedBox(height: 18),
+          const Divider(height: 1, color: AppColors.border),
+          const SizedBox(height: 14),
+          Text(
+            af.label,
+            style: const TextStyle(fontSize: 11, color: AppColors.charcoalMuted, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          _buildAttachmentGridForField(af),
+        ],
         if (widget.viewExtraSection != null) ...[
           const SizedBox(height: 18),
           const Divider(height: 1, color: AppColors.border),
@@ -394,6 +411,37 @@ class _UnifiedRecordModalState extends State<UnifiedRecordModal>
           widget.viewExtraSection!(context),
         ],
       ],
+    );
+  }
+
+  Widget _buildAttachmentGridForField(ModalField f) {
+    final rawUrl = (_isEditing ? (_controllers[f.key]?.text ?? f.value?.toString() ?? '') : (f.value?.toString() ?? '')).trim();
+    final items = <AttachmentItem>[
+      if (_pickedFile != null)
+        AttachmentItem(localBytes: _pickedFile!.bytes, fileName: _pickedFile!.name)
+      else if (rawUrl.isNotEmpty)
+        AttachmentItem(url: rawUrl),
+    ];
+
+    return AttachmentTileGrid(
+      items: items,
+      onRemove: (item) async {
+        if (item.hasLocalBytes) {
+          if (mounted) setState(() => _pickedFile = null);
+          return;
+        }
+        if (f.onRemoveAttachment != null) {
+          await f.onRemoveAttachment!();
+        }
+        if (!mounted) return;
+        setState(() {
+          _controllers[f.key]?.clear();
+          _draft[f.key] = '';
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Attached file removed')),
+        );
+      },
     );
   }
 
@@ -542,55 +590,47 @@ class _UnifiedRecordModalState extends State<UnifiedRecordModal>
           f.key,
           () => TextEditingController(text: f.value?.toString() ?? ''),
         );
+        final hasExistingUrl = ctrl.text.trim().isNotEmpty;
+        final hasAttachment = _pickedFile != null || hasExistingUrl;
+
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_pickedFile != null)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.greenBackground,
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: AppColors.greenBorder),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.check_circle_rounded, size: 17, color: AppColors.green),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _pickedFile!.name,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 16, color: AppColors.red),
-                      onPressed: () => setState(() => _pickedFile = null),
-                    ),
-                  ],
-                ),
-              )
-            else ...[
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final file = await FilePicker.pickFile(
-                    type: FileType.custom,
-                    allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'docx', 'doc', 'webp'],
-                  );
-                  if (file != null) {
-                    final bytes = await file.readAsBytes();
-                    setState(() => _pickedFile = PickedFilePayload(bytes, file.name));
+            Text(
+              f.label,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.charcoalSecondary),
+            ),
+            const SizedBox(height: 8),
+            if (hasAttachment) ...[
+              _buildAttachmentGridForField(f),
+              const SizedBox(height: 10),
+            ],
+            OutlinedButton.icon(
+              onPressed: () async {
+                final file = await FilePicker.pickFile(
+                  type: FileType.custom,
+                  allowedExtensions: ['pdf', 'png', 'jpg', 'jpeg', 'docx', 'doc', 'webp'],
+                );
+                if (file != null) {
+                  final bytes = await file.readAsBytes();
+                  if (bytes.isEmpty) {
+                    if (mounted) {
+                      setState(() => _errorMessage = 'Selected file appears to be empty.');
+                    }
+                    return;
                   }
-                },
-                icon: const Icon(Icons.upload_file_rounded, size: 17),
-                label: const Text('Upload File from Device'),
-              ),
+                  setState(() => _pickedFile = PickedFilePayload(bytes, file.name));
+                }
+              },
+              icon: const Icon(Icons.upload_file_rounded, size: 17),
+              label: Text(hasAttachment ? 'Replace File from Device' : 'Upload File from Device'),
+            ),
+            if (!hasAttachment) ...[
               const SizedBox(height: 8),
               TextFormField(
                 controller: ctrl,
                 decoration: InputDecoration(
-                  labelText: f.label,
+                  labelText: 'Or Cloud / External URL',
                   hintText: f.hint ?? 'https://...',
                   border: const OutlineInputBorder(),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

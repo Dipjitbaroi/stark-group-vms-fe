@@ -13,7 +13,9 @@ import 'package:vms_web/services/driver_api_service.dart';
 import 'package:vms_web/services/maintenance_api_service.dart';
 import 'package:vms_web/services/vehicle_api_service.dart';
 import 'package:vms_web/state/vms_state.dart';
+import 'package:vms_web/widgets/attachment_tiles.dart';
 import 'package:vms_web/widgets/document_expiry_badge.dart';
+import 'package:vms_web/widgets/fleet_kpi_bar.dart';
 import 'package:vms_web/widgets/fleet_modals.dart';
 import 'package:vms_web/widgets/searchable_driver_dropdown.dart';
 import 'package:vms_web/widgets/skeleton_loader.dart';
@@ -621,14 +623,17 @@ void main() {
     await tester.tap(find.byIcon(Icons.close_rounded));
     await tester.pumpAndSettle();
 
-    // 3. Document modal: View -> Edit -> Close
+    // 3. Document modal: View -> Attachment Tile visible -> Edit -> Close
     await tester.tap(find.text('Open Doc'));
     await tester.pumpAndSettle();
     expect(find.text('Tax Token'), findsWidgets);
+    expect(find.byType(AttachmentTileGrid), findsOneWidget);
+    expect(find.text('tax.pdf'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.edit_outlined));
     await tester.pumpAndSettle();
     expect(find.text('Save Changes'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.close_rounded));
+    expect(find.byType(AttachmentTileGrid), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
     await tester.pumpAndSettle();
   });
 
@@ -728,5 +733,79 @@ void main() {
 
     await openNavFromDrawer('Maintenance');
     expect(find.text('Total Service Jobs'), findsOneWidget);
+  });
+
+  testWidgets('ServerPaginationBar renders compact single-line layout on 360px mobile viewport',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 720);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Padding(
+            padding: const EdgeInsets.all(12),
+            child: ServerPaginationBar(
+              entityLabel: 'maintenance records',
+              currentPage: 1,
+              totalPages: 3,
+              pageSize: 8,
+              totalElements: 24,
+              onPageChanged: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('1–8 of 24'), findsOneWidget);
+    expect(find.text('1/3'), findsOneWidget);
+    expect(find.text('Prev'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
+  });
+
+  testWidgets('AttachmentTileGrid shows file format tile, opens full-size viewer on tap, and removes via cross icon',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 700);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    var removed = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: AttachmentTileGrid(
+            items: const [
+              AttachmentItem(url: 'https://res.cloudinary.com/stark-vms/raw/upload/v1/policy.pdf'),
+            ],
+            onRemove: (_) async {
+              removed = true;
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('policy.pdf'), findsOneWidget);
+    expect(find.text('PDF'), findsOneWidget);
+
+    // Tap tile to open full-size viewer
+    await tester.tap(find.text('policy.pdf'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FullSizeAttachmentDialog), findsOneWidget);
+    expect(find.text('Format: PDF'), findsOneWidget);
+
+    // Close preview dialog
+    await tester.tap(find.byIcon(Icons.close_rounded).last);
+    await tester.pumpAndSettle();
+    expect(find.byType(FullSizeAttachmentDialog), findsNothing);
+
+    // Tap top-right cross icon on tile
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
+    await tester.pumpAndSettle();
+    expect(removed, isTrue);
   });
 }

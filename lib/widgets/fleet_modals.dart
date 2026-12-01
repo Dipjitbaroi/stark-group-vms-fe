@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../models/driver.dart';
 import '../models/maintenance_record.dart';
 import '../models/vehicle.dart';
@@ -287,9 +286,15 @@ class FleetModals {
               ),
               ModalField(
                 key: 'documentUrl',
-                label: 'License File / Document URL',
+                label: 'Attached License Document',
                 type: ModalFieldType.fileOrUrl,
                 value: d?.documentUrl ?? '',
+                onRemoveAttachment: isCreate
+                    ? null
+                    : () async {
+                        final updated = await state.removeDriverLicenseFile(d!.id);
+                        setModalState(() => current = updated);
+                      },
               ),
             ],
             onSave: (values, file) async {
@@ -332,9 +337,6 @@ class FleetModals {
                 return 'Driver ${saved.name} updated';
               }
             },
-            viewExtraSection: (!isCreate && d!.documentUrl != null && d.documentUrl!.isNotEmpty)
-                ? (c) => _DocumentLinkRow(url: d.documentUrl!, label: 'License Document')
-                : null,
           );
     });
   }
@@ -565,9 +567,15 @@ class FleetModals {
                 ),
                 ModalField(
                   key: 'fileUrl',
-                  label: 'Document File / Cloud URL',
+                  label: 'Attached Document File',
                   type: ModalFieldType.fileOrUrl,
                   value: doc?.fileUrl ?? '',
+                  onRemoveAttachment: isCreate
+                      ? null
+                      : () async {
+                          final updated = await state.removeVehicleDocumentFile(doc!.vehicleId, doc.id);
+                          setModalState(() => current = updated);
+                        },
                 ),
               ];
             },
@@ -626,7 +634,7 @@ class FleetModals {
                   renewDate: renewDate,
                   expiryDate: expiryDate,
                   notes: notesText.isEmpty ? null : notesText,
-                  fileUrl: file != null ? null : (urlText.isEmpty ? doc.fileUrl : urlText),
+                  fileUrl: file != null ? null : urlText,
                   fileBytes: file?.bytes,
                   fileName: file?.name,
                 );
@@ -634,9 +642,6 @@ class FleetModals {
                 return 'Document updated';
               }
             },
-            viewExtraSection: (!isCreate && doc!.fileUrl.isNotEmpty)
-                ? (c) => _DocumentLinkRow(url: doc.fileUrl, label: 'Stored File')
-                : null,
           );
     });
   }
@@ -821,56 +826,6 @@ class FleetModals {
             onPressed: () => Navigator.of(ctx).pop(true),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: AppColors.white),
             child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Minimal clickable/copyable file URL strip shown in View mode.
-class _DocumentLinkRow extends StatelessWidget {
-  final String url;
-  final String label;
-
-  const _DocumentLinkRow({required this.url, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF9FAFB),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.link_rounded, size: 17, color: AppColors.deepBlue),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.charcoalMuted)),
-                Text(
-                  url,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.deepBlue),
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            tooltip: 'Copy Link',
-            onPressed: () {
-              Clipboard.setData(ClipboardData(text: url));
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('File link copied to clipboard')),
-              );
-            },
-            icon: const Icon(Icons.copy_rounded, size: 16, color: AppColors.charcoalSecondary),
           ),
         ],
       ),

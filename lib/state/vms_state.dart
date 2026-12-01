@@ -638,6 +638,16 @@ class VmsState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<Driver> removeDriverLicenseFile(String driverId) async {
+    final updated = await _driverApiService.removeDriverFile(driverId, token: _authToken);
+    final idx = _drivers.indexWhere((d) => d.id == updated.id);
+    if (idx != -1) _drivers[idx] = updated;
+    final cacheIdx = _allDriversCache.indexWhere((d) => d.id == updated.id);
+    if (cacheIdx != -1) _allDriversCache[cacheIdx] = updated;
+    notifyListeners();
+    return updated;
+  }
+
   Future<Vehicle> assignDriver(String vehicleId, String driverId) async {
     final updated = await _vehicleApiService.assignDriver(vehicleId, driverId, token: _authToken);
     final idx = _vehicles.indexWhere((v) => v.id == updated.id);
@@ -772,6 +782,17 @@ class VmsState extends ChangeNotifier {
     fetchDocumentSummary();
     fetchDashboardSummary();
     notifyListeners();
+  }
+
+  Future<VehicleDocument> removeVehicleDocumentFile(String vehicleId, String docId) async {
+    final updated = await _documentApiService.removeDocumentFile(vehicleId, docId, token: _authToken);
+    final currIdx = _currentVehicleDocuments.indexWhere((d) => d.id == updated.id);
+    if (currIdx != -1) _currentVehicleDocuments[currIdx] = updated;
+    final allIdx = _allDocuments.indexWhere((d) => d.id == updated.id);
+    if (allIdx != -1) _allDocuments[allIdx] = updated;
+    fetchAllDocuments();
+    notifyListeners();
+    return updated;
   }
 
   Future<void> fetchAllDocuments({bool resetPage = false}) async {

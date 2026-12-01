@@ -333,22 +333,25 @@ class ServerPaginationBar extends StatelessWidget {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     return Container(
-      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 18, vertical: isMobile ? 10 : 12),
+      padding: EdgeInsets.symmetric(horizontal: isMobile ? 12 : 18, vertical: isMobile ? 9 : 12),
       decoration: BoxDecoration(
         color: AppColors.white,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: AppColors.border),
       ),
-      child: Wrap(
-        spacing: 10,
-        runSpacing: 8,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            'Showing $startCount–$endCount of $totalElements $entityLabel',
-            style: const TextStyle(fontSize: 12, color: AppColors.charcoalSecondary),
+          Flexible(
+            child: Text(
+              isMobile
+                  ? '$startCount–$endCount of $totalElements'
+                  : 'Showing $startCount–$endCount of $totalElements $entityLabel',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppColors.charcoalSecondary),
+            ),
           ),
+          const SizedBox(width: 8),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -357,19 +360,19 @@ class ServerPaginationBar extends StatelessWidget {
                 icon: const Icon(Icons.chevron_left_rounded, size: 16),
                 label: Text(isMobile ? 'Prev' : 'Previous', style: const TextStyle(fontSize: 12)),
                 style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 12, vertical: 7),
+                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12, vertical: 7),
                   minimumSize: Size.zero,
                 ),
               ),
               SizedBox(width: isMobile ? 6 : 10),
               Container(
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 9 : 12, vertical: 6),
+                padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12, vertical: 6),
                 decoration: BoxDecoration(
                   color: AppColors.corporateBlueTint,
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  isMobile ? '$currentPage / $totalPages' : 'Page $currentPage of $totalPages',
+                  isMobile ? '$currentPage/$totalPages' : 'Page $currentPage of $totalPages',
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.deepBlue),
                 ),
               ),
@@ -379,7 +382,7 @@ class ServerPaginationBar extends StatelessWidget {
                 icon: const Icon(Icons.chevron_right_rounded, size: 16),
                 label: const Text('Next', style: TextStyle(fontSize: 12)),
                 style: OutlinedButton.styleFrom(
-                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 12, vertical: 7),
+                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12, vertical: 7),
                   minimumSize: Size.zero,
                 ),
               ),

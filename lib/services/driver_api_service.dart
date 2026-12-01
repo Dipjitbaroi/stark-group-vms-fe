@@ -320,6 +320,21 @@ class DriverApiService {
     }
   }
 
+  Future<Driver> removeDriverFile(String id, {String? token}) async {
+    final url = ApiConfig.uri('drivers/$id/file');
+    try {
+      final response = await _client.delete(url, headers: ApiConfig.headers(token));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return Driver.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException.fromResponse(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(statusCode: 0, message: 'Failed to remove driver attachment.');
+    }
+  }
+
   /// Fetch driver analytics summary from dedicated endpoint: GET /api/drivers/summary
   Future<DriverSummary> getDriverSummary({String? token}) async {
     final url = ApiConfig.uri('drivers/summary');

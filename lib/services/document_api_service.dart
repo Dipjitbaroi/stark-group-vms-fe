@@ -233,7 +233,7 @@ class DocumentApiService {
         'expiryDate': expiryDate?.toIso8601String().substring(0, 10),
         'renewDate': renewDate?.toIso8601String().substring(0, 10),
         'notes': notes,
-        'fileUrl': fileUrl ?? 'https://storage.cloud.com/stark-vms/sample/doc.pdf',
+        'fileUrl': fileUrl ?? '',
       };
 
       final response = await _client.post(
@@ -299,7 +299,7 @@ class DocumentApiService {
         'expiryDate': expiryDate?.toIso8601String().substring(0, 10),
         'renewDate': renewDate?.toIso8601String().substring(0, 10),
         'notes': notes,
-        if (fileUrl != null && fileUrl.isNotEmpty) 'fileUrl': fileUrl,
+        if (fileUrl != null) 'fileUrl': fileUrl,
       };
 
       final response = await _client.put(
@@ -327,6 +327,25 @@ class DocumentApiService {
       rethrow;
     } catch (e) {
       throw ApiException(statusCode: 0, message: 'Failed to delete vehicle document.');
+    }
+  }
+
+  Future<VehicleDocument> removeDocumentFile(
+    String vehicleId,
+    String docId, {
+    String? token,
+  }) async {
+    final url = ApiConfig.uri('vehicles/$vehicleId/documents/$docId/file');
+    try {
+      final response = await _client.delete(url, headers: ApiConfig.headers(token));
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        return VehicleDocument.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+      }
+      throw ApiException.fromResponse(response.statusCode, response.body);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(statusCode: 0, message: 'Failed to remove attached file.');
     }
   }
 

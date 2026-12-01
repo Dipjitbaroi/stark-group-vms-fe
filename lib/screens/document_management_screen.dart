@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../models/vehicle_document.dart';
 import '../state/vms_state.dart';
 import '../theme/app_colors.dart';
+import '../widgets/attachment_tiles.dart';
 import '../widgets/document_expiry_badge.dart';
 import '../widgets/fleet_kpi_bar.dart';
 import '../widgets/fleet_modals.dart';
@@ -446,16 +446,14 @@ class _DocumentManagementScreenState extends State<DocumentManagementScreen> {
                           children: [
                             if (doc.fileUrl.isNotEmpty)
                               IconButton(
-                                tooltip: 'Copy File Link',
-                                icon: const Icon(Icons.link_rounded, size: 17, color: AppColors.deepBlue),
+                                tooltip: 'Preview Document',
+                                icon: const Icon(Icons.visibility_outlined, size: 17, color: AppColors.deepBlue),
                                 padding: EdgeInsets.zero,
                                 constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
-                                onPressed: () {
-                                  Clipboard.setData(ClipboardData(text: doc.fileUrl));
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Document link copied')),
-                                  );
-                                },
+                                onPressed: () => FullSizeAttachmentDialog.show(
+                                  context,
+                                  AttachmentItem(url: doc.fileUrl),
+                                ),
                               ),
                             IconButton(
                               tooltip: 'Delete',
