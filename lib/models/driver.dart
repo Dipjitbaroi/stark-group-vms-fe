@@ -3,7 +3,9 @@ class Driver {
   final String id;
   final String name;
   final String licenseNumber;
+  final DateTime? licenseRenewDate;
   final DateTime? licenseExpiryDate;
+  final String? documentUrl;
   final String phone;
   final String? email;
   final String status; // 'ACTIVE', 'INACTIVE', 'ON_LEAVE'
@@ -15,7 +17,9 @@ class Driver {
     required this.id,
     required this.name,
     required this.licenseNumber,
+    this.licenseRenewDate,
     this.licenseExpiryDate,
+    this.documentUrl,
     required this.phone,
     this.email,
     required this.status,
@@ -23,6 +27,8 @@ class Driver {
     this.assignedVehicleNumber,
     required this.createdAt,
   });
+
+  DateTime? get licenseIssueDate => licenseRenewDate;
 
   bool get isActive => status.toUpperCase() == 'ACTIVE';
   bool get hasAssignedVehicle => assignedVehicleNumber != null && assignedVehicleNumber!.isNotEmpty;
@@ -39,6 +45,13 @@ class Driver {
   }
 
   factory Driver.fromJson(Map<String, dynamic> json) {
+    DateTime? renew;
+    if (json['licenseRenewDate'] != null) {
+      renew = DateTime.tryParse(json['licenseRenewDate'].toString());
+    } else if (json['licenseIssueDate'] != null) {
+      renew = DateTime.tryParse(json['licenseIssueDate'].toString());
+    }
+
     DateTime? expiry;
     if (json['licenseExpiryDate'] != null) {
       expiry = DateTime.tryParse(json['licenseExpiryDate'].toString());
@@ -48,7 +61,9 @@ class Driver {
       id: json['id'] != null ? json['id'].toString() : '',
       name: json['name'] as String? ?? '',
       licenseNumber: json['licenseNumber'] as String? ?? '',
+      licenseRenewDate: renew,
       licenseExpiryDate: expiry,
+      documentUrl: json['documentUrl'] as String?,
       phone: json['phone'] as String? ?? '',
       email: json['email'] as String?,
       status: json['status'] as String? ?? 'ACTIVE',
@@ -64,10 +79,13 @@ class Driver {
     return {
       'name': name,
       'licenseNumber': licenseNumber,
+      'licenseRenewDate': licenseRenewDate?.toIso8601String().substring(0, 10),
       'licenseExpiryDate': licenseExpiryDate?.toIso8601String().substring(0, 10),
+      'documentUrl': documentUrl,
       'phone': phone,
       'email': email,
       'status': status,
+      if (assignedVehicleId != null && assignedVehicleId!.isNotEmpty) 'assignedVehicleId': int.tryParse(assignedVehicleId!),
     };
   }
 
@@ -75,7 +93,9 @@ class Driver {
     String? id,
     String? name,
     String? licenseNumber,
+    DateTime? licenseRenewDate,
     DateTime? licenseExpiryDate,
+    String? documentUrl,
     String? phone,
     String? email,
     String? status,
@@ -87,7 +107,9 @@ class Driver {
       id: id ?? this.id,
       name: name ?? this.name,
       licenseNumber: licenseNumber ?? this.licenseNumber,
+      licenseRenewDate: licenseRenewDate ?? this.licenseRenewDate,
       licenseExpiryDate: licenseExpiryDate ?? this.licenseExpiryDate,
+      documentUrl: documentUrl ?? this.documentUrl,
       phone: phone ?? this.phone,
       email: email ?? this.email,
       status: status ?? this.status,

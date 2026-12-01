@@ -6,15 +6,16 @@ import '../widgets/confirmation_dialog.dart';
 import '../widgets/delete_button.dart';
 import '../widgets/document_expiry_badge.dart';
 import '../widgets/empty_state_card.dart';
+import '../widgets/skeleton_loader.dart';
 import '../widgets/status_badge.dart';
-import '../widgets/vehicle_details_modal.dart';
+import '../widgets/fleet_modals.dart';
 
 /// Vehicle List Screen for Stark Group VMS.
 /// Incorporates all advanced fleet features:
 /// - Feature #5: Status Management (Active, Inactive, Maintenance)
 /// - Feature #6: Vehicle Search (primarily Vehicle #, Brand, Model, Driver, etc.)
 /// - Feature #7: Filtering, Sorting & Server/Client Pagination
-/// - Feature #1 & #2: Document health indicators & Cloudinary upload modal
+/// - Feature #1 & #2: Document health indicators & Document upload modal
 /// - Feature #3 & #4: Maintenance history inspection & service logging
 /// - Feature #9: Assigned Driver visibility & assignment controls
 class VehicleListScreen extends StatefulWidget {
@@ -113,7 +114,21 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
           else if (paginatedVehicles.isEmpty)
             _buildEmptyState(state)
           else ...[
-            _buildDesktopTable(context, state, paginatedVehicles),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const double minTableWidth = 700;
+                final double tableWidth = constraints.maxWidth > minTableWidth
+                    ? constraints.maxWidth
+                    : minTableWidth;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: _buildDesktopTable(context, state, paginatedVehicles),
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 16),
             _buildPaginationControls(state),
           ],
@@ -123,21 +138,7 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
   }
 
   Widget _buildLoadingState() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 20),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.border, width: 1),
-      ),
-      child: const Column(
-        children: [
-          CircularProgressIndicator(color: AppColors.corporateBlue, strokeWidth: 3),
-          SizedBox(height: 16),
-          Text('Synchronizing fleet assets with database...', style: TextStyle(color: AppColors.charcoalSecondary)),
-        ],
-      ),
-    );
+    return const TableSkeletonLoader(rows: 6, columns: 6);
   }
 
   Widget _buildErrorState(VmsState state) {
@@ -353,7 +354,7 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
         children: [
           // Table Column Headers with Sort Clicks
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: const BoxDecoration(
               color: Color(0xFFF9FAFB),
               borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
@@ -362,12 +363,17 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
             child: Row(
               children: [
                 Expanded(flex: 3, child: _sortHeader(state, 'vehicleNumber', 'VEHICLE #')),
-                Expanded(flex: 3, child: _sortHeader(state, 'company', 'COMPANY')),
+                const SizedBox(width: 8),
+                Expanded(flex: 2, child: _sortHeader(state, 'company', 'COMPANY')),
+                const SizedBox(width: 8),
                 Expanded(flex: 3, child: _sortHeader(state, 'brand', 'MAKE / MODEL')),
-                Expanded(flex: 3, child: _sortHeader(state, 'driver', 'ASSIGNED DRIVER')),
-                Expanded(flex: 2, child: const Text('DOCS & EXPIRY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
-                Expanded(flex: 2, child: _sortHeader(state, 'status', 'STATUS')),
-                const SizedBox(width: 140, child: Text('ACTIONS', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
+                const SizedBox(width: 8),
+                Expanded(flex: 2, child: _sortHeader(state, 'driver', 'DRIVER')),
+                const SizedBox(width: 8),
+                const SizedBox(width: 60, child: Text('DOCS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
+                const SizedBox(width: 8),
+                SizedBox(width: 108, child: _sortHeader(state, 'status', 'STATUS')),
+                const SizedBox(width: 40, child: Text('', textAlign: TextAlign.right)),
               ],
             ),
           ),
@@ -381,9 +387,9 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
             itemBuilder: (context, idx) {
               final v = vehicles[idx];
               return InkWell(
-                onTap: () => VehicleDetailsModal.show(context, v),
+                onTap: () => FleetModals.showVehicle(context, v),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   child: Row(
                     children: [
                       // Vehicle Number
@@ -392,53 +398,56 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                         child: Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(7),
+                              padding: const EdgeInsets.all(6),
                               decoration: BoxDecoration(color: AppColors.corporateBlueTint, borderRadius: BorderRadius.circular(6)),
-                              child: const Icon(Icons.directions_car_rounded, color: AppColors.deepBlue, size: 18),
+                              child: const Icon(Icons.directions_car_rounded, color: AppColors.deepBlue, size: 17),
                             ),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 8),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(v.vehicleNumber, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.deepBlue)),
-                                  Text(v.type, style: const TextStyle(fontSize: 11, color: AppColors.charcoalSecondary)),
+                                  Text(v.vehicleNumber, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.deepBlue)),
+                                  Text(v.type, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.charcoalSecondary)),
                                 ],
                               ),
                             ),
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
 
                       // Company
                       Expanded(
-                        flex: 3,
-                        child: Text(v.company, style: const TextStyle(fontSize: 13, color: AppColors.charcoal)),
+                        flex: 2,
+                        child: Text(v.company, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: AppColors.charcoal)),
                       ),
+                      const SizedBox(width: 8),
 
                       // Make / Model
                       Expanded(
                         flex: 3,
-                        child: Text('${v.brand} ${v.model}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
+                        child: Text('${v.brand} ${v.model}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
                       ),
+                      const SizedBox(width: 8),
 
                       // Assigned Driver (Feature #9)
                       Expanded(
-                        flex: 3,
+                        flex: 2,
                         child: Row(
                           children: [
                             Icon(
                               Icons.person_rounded,
-                              size: 16,
+                              size: 15,
                               color: v.hasDriver ? AppColors.deepBlue : AppColors.charcoalMuted,
                             ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 5),
                             Expanded(
                               child: Text(
                                 v.hasDriver ? v.driverName! : 'Unassigned',
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 13,
+                                  fontSize: 12,
                                   fontWeight: v.hasDriver ? FontWeight.w700 : FontWeight.w400,
                                   color: v.hasDriver ? AppColors.deepBlue : AppColors.charcoalMuted,
                                 ),
@@ -447,37 +456,37 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
 
-                      // Documents & Expiry Indicator (Feature #1, #2)
-                      Expanded(
-                        flex: 2,
-                        child: DocumentExpiryBadge(status: v.overallDocumentStatus),
-                      ),
-
-                      // Status Badge (Feature #5)
-                      Expanded(
-                        flex: 2,
-                        child: StatusBadge(status: v.status),
-                      ),
-
-                      // Actions
+                      // Documents & Expiry Indicator (Doc icon with count number beside it)
                       SizedBox(
-                        width: 140,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            IconButton(
-                              icon: const Icon(Icons.visibility_outlined, size: 18, color: AppColors.deepBlue),
-                              tooltip: 'View Documents & History',
-                              onPressed: () => VehicleDetailsModal.show(context, v),
-                            ),
-                            IconButton(
-                              icon: const Icon(Icons.edit_outlined, size: 18, color: AppColors.charcoalSecondary),
-                              tooltip: 'Edit Vehicle',
-                              onPressed: () => widget.onEditVehicle(v),
-                            ),
-                            DeleteButton(onPressed: () => _confirmDelete(context, v)),
-                          ],
+                        width: 60,
+                        child: _buildDocCountBadge(v),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Status Badge (short and compact)
+                      SizedBox(
+                        width: 108,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: StatusBadge(status: v.status),
+                        ),
+                      ),
+
+                      // Actions (Delete button has trash icon only)
+                      SizedBox(
+                        width: 40,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, size: 19, color: AppColors.red),
+                            tooltip: 'Delete Vehicle',
+                            splashRadius: 18,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            onPressed: () => _confirmDelete(context, v),
+                          ),
                         ),
                       ),
                     ],
@@ -485,6 +494,48 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
                 ),
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDocCountBadge(Vehicle v) {
+    Color iconColor;
+    String tooltip;
+
+    if (v.isExpiredDocument) {
+      iconColor = AppColors.red;
+      tooltip = '${v.documentCount} document(s) - EXPIRED';
+    } else if (v.isExpiringSoonDocument) {
+      iconColor = AppColors.amber;
+      tooltip = '${v.documentCount} document(s) - EXPIRING SOON';
+    } else if (v.documentCount > 0) {
+      iconColor = AppColors.green;
+      tooltip = '${v.documentCount} document(s) - ACTIVE';
+    } else {
+      iconColor = AppColors.charcoalMuted;
+      tooltip = '0 documents uploaded';
+    }
+
+    return Tooltip(
+      message: tooltip,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.description_rounded,
+            size: 20,
+            color: iconColor,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            '${v.documentCount}',
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: iconColor,
+            ),
           ),
         ],
       ),
@@ -512,11 +563,14 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
     );
   }
 
-  // Pagination Controls (Feature #7)
+  // Pagination Controls (Feature #7 - Server-Side Paginated)
   Widget _buildPaginationControls(VmsState state) {
     final current = state.currentPage;
     final total = state.totalPages;
-    final filteredCount = state.filteredVehicles.length;
+    final totalElements = state.totalVehiclesCount;
+
+    final startCount = totalElements == 0 ? 0 : ((current - 1) * state.pageSize) + 1;
+    final endCount = (current * state.pageSize > totalElements) ? totalElements : (current * state.pageSize);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
@@ -529,7 +583,7 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'Showing ${((current - 1) * state.pageSize) + 1}–${(current * state.pageSize > filteredCount) ? filteredCount : (current * state.pageSize)} of $filteredCount vehicles',
+            'Showing $startCount–$endCount of $totalElements vehicles',
             style: const TextStyle(fontSize: 12, color: AppColors.charcoalSecondary),
           ),
           Row(

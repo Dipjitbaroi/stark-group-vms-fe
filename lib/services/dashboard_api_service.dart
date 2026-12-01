@@ -9,8 +9,10 @@ class DashboardApiService {
 
   DashboardApiService({http.Client? client}) : _client = client ?? http.Client();
 
-  Future<DashboardSummary> getDashboardSummary({String? token}) async {
-    final url = ApiConfig.uri('dashboard/summary');
+  Future<DashboardSummary> getDashboardSummary({int months = 6, String? token}) async {
+    final url = ApiConfig.uri('dashboard/summary').replace(
+      queryParameters: {'months': months.toString()},
+    );
     try {
       final response = await _client.get(url, headers: ApiConfig.headers(token));
       if (response.statusCode >= 200 && response.statusCode < 300) {

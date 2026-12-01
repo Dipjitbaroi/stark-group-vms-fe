@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'models/vehicle.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/document_management_screen.dart';
 import 'screens/driver_management_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/maintenance_screen.dart';
@@ -12,6 +13,7 @@ import 'theme/app_colors.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_shell.dart';
 import 'widgets/primary_button.dart';
+import 'widgets/skeleton_loader.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -72,6 +74,7 @@ enum _ActiveView {
   registerVehicle,
   editVehicle,
   drivers,
+  documents,
   maintenance,
 }
 
@@ -84,83 +87,58 @@ class VmsRootRouter extends StatefulWidget {
 }
 
 class _VmsRootRouterState extends State<VmsRootRouter> {
-  _ActiveView _currentView = _ActiveView.dashboard;
   Vehicle? _selectedVehicleForEdit;
+  bool _isInlineEditVehicle = false;
 
-  void _navigateToDashboard() {
-    setState(() {
-      _selectedVehicleForEdit = null;
-      _currentView = _ActiveView.dashboard;
-    });
+  _ActiveView _parseView(String name) {
+    if (_isInlineEditVehicle) return _ActiveView.editVehicle;
+    for (final v in _ActiveView.values) {
+      if (v.name == name) return v;
+    }
+    return _ActiveView.dashboard;
   }
 
-  void _navigateToVehicles() {
+  void _selectView(_ActiveView view, {Vehicle? editVehicle}) {
     setState(() {
-      _selectedVehicleForEdit = null;
-      _currentView = _ActiveView.vehicleList;
+      _selectedVehicleForEdit = editVehicle;
+      _isInlineEditVehicle = view == _ActiveView.editVehicle;
     });
+    if (view != _ActiveView.editVehicle) {
+      VmsScope.of(context).setActiveViewName(view.name);
+    }
   }
 
-  void _navigateToDrivers() {
-    setState(() {
-      _selectedVehicleForEdit = null;
-      _currentView = _ActiveView.drivers;
-    });
-  }
-
-  void _navigateToMaintenance() {
-    setState(() {
-      _selectedVehicleForEdit = null;
-      _currentView = _ActiveView.maintenance;
-    });
-  }
-
-  void _navigateToRegister() {
-    setState(() {
-      _selectedVehicleForEdit = null;
-      _currentView = _ActiveView.registerVehicle;
-    });
-  }
-
-  void _navigateToEdit(Vehicle vehicle) {
-    setState(() {
-      _selectedVehicleForEdit = vehicle;
-      _currentView = _ActiveView.editVehicle;
-    });
-  }
+  void _navigateToDashboard() => _selectView(_ActiveView.dashboard);
+  void _navigateToVehicles() => _selectView(_ActiveView.vehicleList);
+  void _navigateToDrivers() => _selectView(_ActiveView.drivers);
+  void _navigateToMaintenance() => _selectView(_ActiveView.maintenance);
+  void _navigateToDocuments() => _selectView(_ActiveView.documents);
+  void _navigateToRegister() => _selectView(_ActiveView.registerVehicle);
+  void _navigateToEdit(Vehicle vehicle) => _selectView(_ActiveView.editVehicle, editVehicle: vehicle);
 
   @override
   Widget build(BuildContext context) {
     final vmsState = VmsScope.of(context);
 
-    // If session is still being restored from local storage, display seamless loading indicator
+    // If session is still being restored from local storage, display skeleton shell
     if (!vmsState.isSessionRestored) {
-      return const Scaffold(
-        backgroundColor: AppColors.softGray,
-        body: Center(
-          child: CircularProgressIndicator(
-            color: AppColors.corporateBlue,
-            strokeWidth: 3,
-          ),
-        ),
-      );
+      return const AppSessionSkeletonLoader();
     }
 
     // If not authenticated, present the centralized Login Screen
     if (!vmsState.isAuthenticated) {
       return LoginScreen(
         onLoginSuccess: () {
-          setState(() {
-            _currentView = _ActiveView.dashboard;
-            _selectedVehicleForEdit = null;
-          });
+          _selectView(_ActiveView.dashboard);
         },
       );
     }
 
+    final currentView = _parseView(vmsState.activeViewName);
+
     // Determine current AppShell navigation tab
     AppShellNav activeNav;
-    switch (_currentView) {
+    switch (currentView) {
       case _ActiveView.dashboard:
         activeNav = AppShellNav.dashboard;
         break;
@@ -169,6 +147,9 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
         break;
       case _ActiveView.drivers:
         activeNav = AppShellNav.drivers;
+        break;
+      case _ActiveView.documents:
+        activeNav = AppShellNav.documents;
         break;
       case _ActiveView.maintenance:
         activeNav = AppShellNav.maintenance;
@@ -182,7 +163,7 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
     }
 
     // Build the corresponding view and header configuration
-    switch (_currentView) {
+    switch (currentView) {
       case _ActiveView.dashboard:
         return AppShell(
           currentNav: activeNav,
@@ -198,6 +179,7 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
             onNavigateToVehicles: _navigateToVehicles,
             onNavigateToDrivers: _navigateToDrivers,
             onNavigateToMaintenance: _navigateToMaintenance,
+            onNavigateToDocuments: _navigateToDocuments,
           ),
         );
 
@@ -213,6 +195,20 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
           ),
           onNavSelected: _handleNavSelection,
           child: const DriverManagementScreen(),
+        );
+
+      case _ActiveView.documents:
+        return AppShell(
+          currentNav: activeNav,
+          title: 'Fleet Document Management',
+          subtitle: 'Regulatory compliance, renewal schedules, and document vault',
+          primaryAction: PrimaryButton(
+            label: 'Register Vehicle',
+            icon: Icons.add_rounded,
+            onPressed: _navigateToRegister,
+          ),
+          onNavSelected: _handleNavSelection,
+          child: const DocumentManagementScreen(),
         );
 
       case _ActiveView.maintenance:
@@ -313,6 +309,9 @@ class _VmsRootRouterState extends State<VmsRootRouter> {
         break;
       case AppShellNav.drivers:
         _navigateToDrivers();
+        break;
+      case AppShellNav.documents:
+        _navigateToDocuments();
         break;
       case AppShellNav.maintenance:
         _navigateToMaintenance();

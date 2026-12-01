@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import '../models/maintenance_record.dart';
-import '../models/vehicle.dart';
 import '../state/vms_state.dart';
 import '../theme/app_colors.dart';
+import '../widgets/fleet_modals.dart';
+import '../widgets/skeleton_loader.dart';
 
 /// Screen for fleet-wide maintenance logs & recording services (Feature #3, #4).
+/// Styled identically to Vehicles & Drivers tables with server-side search,
+/// filtering, sorting, pagination, and skeleton loading.
 class MaintenanceScreen extends StatefulWidget {
   const MaintenanceScreen({super.key});
 
@@ -14,13 +17,13 @@ class MaintenanceScreen extends StatefulWidget {
 
 class _MaintenanceScreenState extends State<MaintenanceScreen> {
   final _searchController = TextEditingController();
-  String _selectedStatus = 'All';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final state = VmsScope.of(context);
+      _searchController.text = state.maintenanceSearchQuery;
       state.fetchAllMaintenance();
       if (state.allVehicles.isEmpty) state.fetchVehicles();
     });
@@ -35,100 +38,140 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
   @override
   Widget build(BuildContext context) {
     final state = VmsScope.of(context);
-    final allRecords = state.allMaintenanceRecords;
+    final records = state.paginatedMaintenanceRecords;
     final screenWidth = MediaQuery.of(context).size.width;
     final isCompact = screenWidth < 900;
-
-    // Filter locally
-    final filtered = allRecords.where((m) {
-      if (_selectedStatus != 'All' && m.status.toUpperCase() != _selectedStatus.toUpperCase()) {
-        return false;
-      }
-      if (_searchController.text.trim().isNotEmpty) {
-        final q = _searchController.text.trim().toLowerCase();
-        final matchVehicle = (m.vehicleNumber ?? '').toLowerCase().contains(q);
-        final matchType = m.maintenanceType.toLowerCase().contains(q);
-        final matchVendor = m.workshopVendor.toLowerCase().contains(q);
-        if (!matchVehicle && !matchType && !matchVendor) return false;
-      }
-      return true;
-    }).toList();
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(horizontal: isCompact ? 16 : 28, vertical: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Top Control Bar: Search, Status Filter & Add Service Button
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: _searchController,
-                  onChanged: (v) => setState(() {}),
-                  decoration: InputDecoration(
-                    hintText: 'Search by vehicle #, service type, or vendor...',
-                    prefixIcon: const Icon(Icons.search_rounded, color: AppColors.charcoalMuted),
-                    filled: true,
-                    fillColor: AppColors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
+          // Search, Filter & Record Service Toolbar (Matching Vehicle & Driver Style)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                SizedBox(
+                  width: isCompact ? double.infinity : 300,
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (v) => state.setMaintenanceSearchQuery(v),
+                    decoration: InputDecoration(
+                      hintText: 'Search vehicle #, service type, or vendor...',
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.charcoalMuted),
+                      suffixIcon: _searchController.text.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear_rounded, size: 16),
+                              onPressed: () {
+                                _searchController.clear();
+                                state.setMaintenanceSearchQuery('');
+                              },
+                            )
+                          : null,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(6), borderSide: const BorderSide(color: AppColors.border)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                flex: 2,
-                child: DropdownButtonFormField<String>(
-                  value: _selectedStatus,
-                  decoration: InputDecoration(
-                    labelText: 'Status Filter',
-                    filled: true,
-                    fillColor: AppColors.white,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
+                SizedBox(
+                  width: isCompact ? double.infinity : 190,
+                  child: DropdownButtonFormField<String>(
+                    isExpanded: true,
+                    value: state.maintenanceStatusFilter,
+                    decoration: const InputDecoration(
+                      labelText: 'Status',
+                      contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                    items: const [
+                      DropdownMenuItem(value: 'All', child: Text('All Statuses')),
+                      DropdownMenuItem(value: 'COMPLETED', child: Text('Completed')),
+                      DropdownMenuItem(value: 'IN_PROGRESS', child: Text('In Progress')),
+                      DropdownMenuItem(value: 'SCHEDULED', child: Text('Scheduled')),
+                    ],
+                    onChanged: (val) => state.setMaintenanceStatusFilter(val ?? 'All'),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'All', child: Text('All Statuses')),
-                    DropdownMenuItem(value: 'COMPLETED', child: Text('Completed')),
-                    DropdownMenuItem(value: 'IN_PROGRESS', child: Text('In Progress')),
-                    DropdownMenuItem(value: 'SCHEDULED', child: Text('Scheduled')),
-                  ],
-                  onChanged: (val) => setState(() => _selectedStatus = val ?? 'All'),
                 ),
-              ),
-              const SizedBox(width: 14),
-              ElevatedButton.icon(
-                onPressed: () => _showRecordMaintenanceDialog(context, state),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Record Service'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.corporateBlue,
-                  foregroundColor: AppColors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ElevatedButton.icon(
+                  onPressed: () => FleetModals.showMaintenance(context, null),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Record Service'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.corporateBlue,
+                    foregroundColor: AppColors.white,
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
 
-          // Maintenance Logs Table
+          // Maintenance Logs Table & Pagination
           if (state.isLoadingMaintenance)
-            const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator(color: AppColors.corporateBlue)))
-          else if (filtered.isEmpty)
-            _buildEmptyState()
-          else
-            _buildMaintenanceTable(context, state, filtered),
+            const TableSkeletonLoader(rows: 6, columns: 6)
+          else if (state.maintenanceError != null)
+            _buildErrorState(state)
+          else if (records.isEmpty)
+            _buildEmptyState(state)
+          else ...[
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const double minTableWidth = 700;
+                final double tableWidth = constraints.maxWidth > minTableWidth
+                    ? constraints.maxWidth
+                    : minTableWidth;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: SizedBox(
+                    width: tableWidth,
+                    child: _buildMaintenanceTable(context, state, records),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            _buildPaginationControls(state),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildErrorState(VmsState state) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: AppColors.redBackground,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.redBorder),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.error_outline_rounded, size: 36, color: AppColors.red),
+          const SizedBox(height: 8),
+          Text(state.maintenanceError!, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.red)),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: () => state.fetchAllMaintenance(),
+            child: const Text('Retry Connection'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyState(VmsState state) {
     return Container(
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
@@ -141,7 +184,26 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
           children: [
             const Icon(Icons.build_circle_outlined, size: 56, color: AppColors.charcoalMuted),
             const SizedBox(height: 16),
-            const Text('No maintenance records found matching your filters.', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
+            const Text('No maintenance records found matching your active filters.', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 12,
+              children: [
+                if (state.maintenanceSearchQuery.isNotEmpty || state.maintenanceStatusFilter != 'All')
+                  TextButton(
+                    onPressed: () {
+                      _searchController.clear();
+                      state.setMaintenanceSearchQuery('');
+                      state.setMaintenanceStatusFilter('All');
+                    },
+                    child: const Text('Reset All Filters'),
+                  ),
+                ElevatedButton(
+                  onPressed: () => FleetModals.showMaintenance(context, null),
+                  child: const Text('Record Service'),
+                ),
+              ],
+            ),
           ],
         ),
       ),
@@ -159,21 +221,26 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: const BoxDecoration(
               color: Color(0xFFF9FAFB),
               borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
               border: Border(bottom: BorderSide(color: AppColors.border)),
             ),
-            child: const Row(
+            child: Row(
               children: [
-                Expanded(flex: 2, child: Text('VEHICLE #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
-                Expanded(flex: 3, child: Text('SERVICE TYPE & NOTES', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
-                Expanded(flex: 2, child: Text('SERVICE DATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
-                Expanded(flex: 3, child: Text('WORKSHOP / VENDOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
-                Expanded(flex: 2, child: Text('COST', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
-                Expanded(flex: 2, child: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
-                SizedBox(width: 50, child: Text('DELETE', textAlign: TextAlign.right, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.charcoalSecondary))),
+                Expanded(flex: 2, child: _sortHeader(state, 'vehicle.vehicleNumber', 'VEHICLE #')),
+                const SizedBox(width: 8),
+                Expanded(flex: 3, child: _sortHeader(state, 'maintenanceType', 'SERVICE TYPE & NOTES')),
+                const SizedBox(width: 8),
+                SizedBox(width: 96, child: _sortHeader(state, 'serviceDate', 'DATE')),
+                const SizedBox(width: 8),
+                Expanded(flex: 3, child: _sortHeader(state, 'workshopVendor', 'WORKSHOP / VENDOR')),
+                const SizedBox(width: 8),
+                SizedBox(width: 88, child: _sortHeader(state, 'cost', 'COST')),
+                const SizedBox(width: 8),
+                SizedBox(width: 112, child: _sortHeader(state, 'status', 'STATUS')),
+                const SizedBox(width: 40, child: Text('', textAlign: TextAlign.right)),
               ],
             ),
           ),
@@ -184,85 +251,115 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
             separatorBuilder: (_, __) => const Divider(height: 1, color: AppColors.border),
             itemBuilder: (context, idx) {
               final m = records[idx];
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                child: Row(
-                  children: [
-                    // Vehicle #
-                    Expanded(
-                      flex: 2,
-                      child: Text(
-                        m.vehicleNumber ?? 'Vehicle #${m.vehicleId}',
-                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.deepBlue),
-                      ),
-                    ),
-
-                    // Service Type & Notes
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(m.maintenanceType, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.charcoal)),
-                          if (m.notes != null && m.notes!.isNotEmpty)
-                            Text(m.notes!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.charcoalSecondary)),
-                        ],
-                      ),
-                    ),
-
-                    // Service Date
-                    Expanded(
-                      flex: 2,
-                      child: Text(m.serviceDate.toIso8601String().substring(0, 10), style: const TextStyle(fontSize: 12, color: AppColors.charcoal)),
-                    ),
-
-                    // Workshop Vendor
-                    Expanded(
-                      flex: 3,
-                      child: Text(m.workshopVendor, style: const TextStyle(fontSize: 12, color: AppColors.charcoal)),
-                    ),
-
-                    // Cost
-                    Expanded(
-                      flex: 2,
-                      child: Text('\$${m.cost.toStringAsFixed(2)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.deepBlue)),
-                    ),
-
-                    // Status
-                    Expanded(
-                      flex: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: m.isCompleted
-                              ? AppColors.greenBackground
-                              : (m.isInProgress ? AppColors.purpleBackground : AppColors.amberBackground),
-                          borderRadius: BorderRadius.circular(12),
+              return InkWell(
+                onTap: () => FleetModals.showMaintenance(context, m),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  child: Row(
+                    children: [
+                      // Vehicle #
+                      Expanded(
+                        flex: 2,
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(color: AppColors.purpleBackground, borderRadius: BorderRadius.circular(6)),
+                              child: const Icon(Icons.build_rounded, color: AppColors.purple, size: 15),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                m.vehicleNumber ?? 'Vehicle #${m.vehicleId}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.deepBlue),
+                              ),
+                            ),
+                          ],
                         ),
-                        child: Text(
-                          m.status,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: m.isCompleted
-                                ? AppColors.green
-                                : (m.isInProgress ? AppColors.purple : AppColors.amber),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Service Type & Notes
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(m.maintenanceType, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.charcoal)),
+                            if (m.notes != null && m.notes!.isNotEmpty)
+                              Text(m.notes!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: AppColors.charcoalSecondary)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Service Date
+                      SizedBox(
+                        width: 96,
+                        child: Text(m.serviceDate.toIso8601String().substring(0, 10), style: const TextStyle(fontSize: 12, color: AppColors.charcoal)),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Workshop Vendor
+                      Expanded(
+                        flex: 3,
+                        child: Text(m.workshopVendor, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: AppColors.charcoal)),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Cost
+                      SizedBox(
+                        width: 88,
+                        child: Text('\$${m.cost.toStringAsFixed(2)}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.deepBlue)),
+                      ),
+                      const SizedBox(width: 8),
+
+                      // Status
+                      SizedBox(
+                        width: 112,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: m.isCompleted
+                                  ? AppColors.greenBackground
+                                  : (m.isInProgress ? AppColors.purpleBackground : AppColors.amberBackground),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              m.status,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: m.isCompleted
+                                    ? AppColors.green
+                                    : (m.isInProgress ? AppColors.purple : AppColors.amber),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
 
-                    // Delete
-                    SizedBox(
-                      width: 50,
-                      child: IconButton(
-                        icon: const Icon(Icons.delete_outline_rounded, size: 18, color: AppColors.red),
-                        onPressed: () async {
-                          await state.deleteMaintenanceRecord(m.id);
-                        },
+                      // Delete
+                      SizedBox(
+                        width: 40,
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: IconButton(
+                            icon: const Icon(Icons.delete_outline_rounded, size: 19, color: AppColors.red),
+                            tooltip: 'Delete Maintenance Record',
+                            splashRadius: 18,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                            onPressed: () => _confirmDeleteMaintenance(context, state, m),
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               );
             },
@@ -272,93 +369,106 @@ class _MaintenanceScreenState extends State<MaintenanceScreen> {
     );
   }
 
-  void _showRecordMaintenanceDialog(BuildContext context, VmsState state) {
-    if (state.allVehicles.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No vehicles available to service.')));
-      return;
-    }
-
-    String selectedVehicleId = state.allVehicles.first.id;
-    String serviceType = MaintenanceRecord.standardTypes.first;
-    String status = 'COMPLETED';
-    final costCtrl = TextEditingController(text: '450.00');
-    final vendorCtrl = TextEditingController(text: 'Stark Logistics Technical Depot');
-    final notesCtrl = TextEditingController();
-    DateTime serviceDate = DateTime.now();
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Record Fleet Vehicle Service'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                DropdownButtonFormField<String>(
-                  value: selectedVehicleId,
-                  decoration: const InputDecoration(labelText: 'Target Vehicle *'),
-                  items: state.allVehicles.map((v) => DropdownMenuItem(value: v.id, child: Text('${v.vehicleNumber} (${v.brand} ${v.model})'))).toList(),
-                  onChanged: (val) => setDialogState(() => selectedVehicleId = val ?? selectedVehicleId),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: serviceType,
-                  decoration: const InputDecoration(labelText: 'Service Type *'),
-                  items: MaintenanceRecord.standardTypes.map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
-                  onChanged: (val) => setDialogState(() => serviceType = val ?? serviceType),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: costCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Cost (\$ USD) *', prefixText: '\$ '),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: vendorCtrl,
-                  decoration: const InputDecoration(labelText: 'Workshop / Vendor *'),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: status,
-                  decoration: const InputDecoration(labelText: 'Status *'),
-                  items: MaintenanceRecord.standardStatuses.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-                  onChanged: (val) => setDialogState(() => status = val ?? status),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(labelText: 'Service Notes'),
-                ),
-              ],
+  Widget _sortHeader(VmsState state, String field, String label) {
+    final isSelected = state.maintenanceSortBy == field;
+    return InkWell(
+      onTap: () => state.setMaintenanceSorting(field),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isSelected ? AppColors.deepBlue : AppColors.charcoalSecondary),
             ),
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Cancel')),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.corporateBlue, foregroundColor: AppColors.white),
-              onPressed: () async {
-                Navigator.of(ctx).pop();
-                final rec = MaintenanceRecord(
-                  id: '',
-                  vehicleId: selectedVehicleId,
-                  serviceDate: serviceDate,
-                  maintenanceType: serviceType,
-                  cost: double.tryParse(costCtrl.text.trim()) ?? 0.0,
-                  workshopVendor: vendorCtrl.text.trim(),
-                  notes: notesCtrl.text.trim(),
-                  status: status,
-                  createdAt: DateTime.now(),
-                );
-                await state.addMaintenanceRecord(selectedVehicleId, rec);
-              },
-              child: const Text('Save Record'),
-            ),
-          ],
-        ),
+          const SizedBox(width: 4),
+          Icon(
+            isSelected
+                ? (state.maintenanceSortAscending ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded)
+                : Icons.unfold_more_rounded,
+            size: 14,
+            color: isSelected ? AppColors.deepBlue : AppColors.charcoalMuted,
+          ),
+        ],
       ),
     );
+  }
+
+  Widget _buildPaginationControls(VmsState state) {
+    final current = state.maintenanceCurrentPage;
+    final total = state.maintenanceTotalPages;
+    final totalElements = state.totalMaintenanceCount;
+
+    final startCount = totalElements == 0 ? 0 : ((current - 1) * state.maintenancePageSize) + 1;
+    final endCount = (current * state.maintenancePageSize > totalElements) ? totalElements : (current * state.maintenancePageSize);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Showing $startCount–$endCount of $totalElements maintenance records',
+            style: const TextStyle(fontSize: 12, color: AppColors.charcoalSecondary),
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              OutlinedButton.icon(
+                onPressed: current > 1 ? () => state.setMaintenancePage(current - 1) : null,
+                icon: const Icon(Icons.chevron_left_rounded, size: 16),
+                label: const Text('Previous'),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(color: AppColors.corporateBlueTint, borderRadius: BorderRadius.circular(6)),
+                child: Text('Page $current of $total', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.deepBlue)),
+              ),
+              const SizedBox(width: 10),
+              OutlinedButton.icon(
+                onPressed: current < total ? () => state.setMaintenancePage(current + 1) : null,
+                icon: const Icon(Icons.chevron_right_rounded, size: 16),
+                label: const Text('Next'),
+                style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteMaintenance(BuildContext context, VmsState state, MaintenanceRecord record) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Maintenance Record?'),
+        content: Text('Delete ${record.maintenanceType} for ${record.vehicleNumber ?? 'Vehicle #${record.vehicleId}'}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.red, foregroundColor: AppColors.white),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && mounted) {
+      await state.deleteMaintenanceRecord(record.id);
+    }
   }
 }

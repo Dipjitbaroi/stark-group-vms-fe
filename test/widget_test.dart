@@ -3,11 +3,19 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vms_web/main.dart';
+import 'package:vms_web/models/dashboard_summary.dart';
 import 'package:vms_web/models/driver.dart';
+import 'package:vms_web/models/maintenance_record.dart';
 import 'package:vms_web/models/vehicle.dart';
 import 'package:vms_web/models/vehicle_document.dart';
+import 'package:vms_web/services/driver_api_service.dart';
+import 'package:vms_web/services/maintenance_api_service.dart';
+import 'package:vms_web/state/vms_state.dart';
 import 'package:vms_web/widgets/document_expiry_badge.dart';
+import 'package:vms_web/widgets/fleet_modals.dart';
+import 'package:vms_web/widgets/skeleton_loader.dart';
 import 'package:vms_web/widgets/status_badge.dart';
+import 'package:vms_web/widgets/unified_details_modal.dart';
 
 void main() {
   setUp(() {
@@ -26,6 +34,7 @@ void main() {
     expect(find.text('Fleet Operations Dashboard'), findsOneWidget);
     expect(find.text('Vehicles'), findsWidgets);
     expect(find.text('Drivers'), findsWidgets);
+    expect(find.text('Documents'), findsWidgets);
     expect(find.text('Maintenance'), findsWidgets);
     expect(find.text('Register Vehicle'), findsWidgets);
   });
@@ -124,5 +133,468 @@ void main() {
 
     expect(find.text('Fleet Maintenance Management'), findsOneWidget);
     expect(find.text('Record Service'), findsOneWidget);
+  });
+
+  testWidgets('Navigation switches to Documents screen when tapped', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const VmsApp(startAuthenticated: true));
+    await tester.pumpAndSettle();
+
+    // Tap on Documents nav item
+    await tester.tap(find.text('Documents').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Fleet Document Management'), findsOneWidget);
+    expect(find.text('Upload Document'), findsWidgets);
+  });
+
+  test('VehicleDocument serializes and deserializes renewDate correctly', () {
+    final json = {
+      'id': '101',
+      'vehicleId': '5',
+      'vehicleNumber': 'STK-9901',
+      'documentType': 'REGISTRATION',
+      'documentNumber': 'REG-2026-001',
+      'fileUrl': 'https://res.cloudinary.com/stark/image/upload/v1/registration.pdf',
+      'publicId': 'stark/registration',
+      'issueDate': '2026-01-01',
+      'expiryDate': '2027-01-01',
+      'renewDate': '2026-12-15',
+      'notes': 'Renew before year end',
+      'expiryStatus': 'VALID',
+      'daysUntilExpiry': 300,
+      'createdAt': '2026-01-01T10:00:00.000Z',
+    };
+
+    final doc = VehicleDocument.fromJson(json);
+    expect(doc.id, '101');
+    expect(doc.documentType, 'REGISTRATION');
+    expect(doc.renewDate, isNotNull);
+    expect(doc.renewDate!.year, 2026);
+    expect(doc.renewDate!.month, 12);
+    expect(doc.renewDate!.day, 15);
+    expect(doc.expiryDate!.year, 2027);
+
+    final outJson = doc.toJson();
+    expect(outJson['renewDate'], '2026-12-15');
+    expect(outJson['documentType'], 'REGISTRATION');
+  });
+
+  test('VehicleDocument handles optional renewDate when absent', () {
+    final json = {
+      'id': '102',
+      'vehicleId': '5',
+      'documentType': 'INSURANCE',
+      'fileUrl': 'https://res.cloudinary.com/stark/doc.pdf',
+      'createdAt': '2026-01-01T10:00:00.000Z',
+    };
+
+    final doc = VehicleDocument.fromJson(json);
+    expect(doc.renewDate, isNull);
+    final outJson = doc.toJson();
+    expect(outJson['renewDate'], isNull);
+  });
+
+  test('Driver serializes and deserializes licenseRenewDate and documentUrl correctly', () {
+    final json = {
+      'id': '10',
+      'name': 'Peter Parker',
+      'licenseNumber': 'DL-NY-1020',
+      'licenseRenewDate': '2026-03-01',
+      'licenseExpiryDate': '2028-03-01',
+      'documentUrl': 'https://storage.cloud.com/stark-vms/drivers/license.pdf',
+      'phone': '+1-555-0999',
+      'status': 'ACTIVE',
+      'createdAt': '2026-01-01T10:00:00.000Z',
+    };
+
+    final driver = Driver.fromJson(json);
+    expect(driver.id, '10');
+    expect(driver.name, 'Peter Parker');
+    expect(driver.licenseRenewDate, isNotNull);
+    expect(driver.licenseRenewDate!.year, 2026);
+    expect(driver.licenseRenewDate!.month, 3);
+    expect(driver.documentUrl, 'https://storage.cloud.com/stark-vms/drivers/license.pdf');
+
+    final out = driver.toJson();
+    expect(out['licenseRenewDate'], '2026-03-01');
+    expect(out['documentUrl'], 'https://storage.cloud.com/stark-vms/drivers/license.pdf');
+  });
+
+  testWidgets('Unified Vehicle modal supports minimal View, tabs, and inline Edit', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final vmsState = VmsState();
+    final vehicle = Vehicle(
+      id: '1',
+      vehicleNumber: 'STK-8421',
+      company: 'Stark Logistics',
+      type: 'Heavy Truck',
+      brand: 'Volvo',
+      model: 'FH16 750',
+      status: 'Active',
+      createdAt: DateTime.now(),
+    );
+
+    await tester.pumpWidget(
+      VmsScope(
+        state: vmsState,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => FleetModals.showVehicle(context, vehicle),
+                child: const Text('Open Vehicle'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open Vehicle'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(UnifiedRecordModal), findsOneWidget);
+    expect(find.text('STK-8421'), findsWidgets);
+    expect(find.text('Details'), findsOneWidget);
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save Changes'), findsOneWidget);
+    expect(find.text('Cancel'), findsOneWidget);
+
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    expect(find.text('Save Changes'), findsNothing);
+  });
+
+  testWidgets('Burger menu opens drawer on mobile screens (< 900px)', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(500, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const VmsApp(startAuthenticated: true));
+    await tester.pumpAndSettle();
+
+    // The menu burger button should be visible
+    final menuButtonFinder = find.byIcon(Icons.menu_rounded);
+    expect(menuButtonFinder, findsOneWidget);
+
+    // Tap burger menu
+    await tester.tap(menuButtonFinder);
+    await tester.pumpAndSettle();
+
+    // Drawer is now open and displays the brand and sign out
+    expect(find.text('STARK VMS'), findsOneWidget);
+    expect(find.text('Fleet Manager'), findsOneWidget);
+  });
+
+  test('DashboardSummary deserializes extended interactive analytics from API JSON', () {
+    final json = {
+      'totalVehicles': 12,
+      'activeVehicles': 8,
+      'maintenanceVehicles': 2,
+      'inactiveVehicles': 2,
+      'totalDrivers': 10,
+      'activeDrivers': 9,
+      'assignedDrivers': 7,
+      'unassignedDrivers': 3,
+      'expiredDriverLicensesCount': 1,
+      'expiringSoonDriverLicensesCount': 2,
+      'totalDocuments': 20,
+      'expiredDocumentsCount': 2,
+      'expiringSoonDocumentsCount': 3,
+      'validDocumentsCount': 11,
+      'permanentDocumentsCount': 4,
+      'totalMaintenanceJobs': 15,
+      'completedMaintenanceCount': 10,
+      'inProgressMaintenanceCount': 3,
+      'scheduledMaintenanceCount': 2,
+      'totalMaintenanceCost': 12500.50,
+      'averageMaintenanceCost': 833.37,
+      'monthlyMaintenanceStats': [
+        {
+          'monthKey': '2026-11',
+          'monthLabel': 'Nov 26',
+          'jobCount': 4,
+          'totalCost': 3200.0,
+          'completedCount': 3,
+          'inProgressCount': 1,
+          'scheduledCount': 0,
+        },
+      ],
+      'vehiclesByCompany': [
+        {'label': 'Stark Logistics', 'total': 7, 'active': 5, 'maintenance': 1, 'inactive': 1},
+      ],
+      'vehiclesByType': [
+        {'label': 'Heavy Truck', 'total': 5, 'active': 4, 'maintenance': 1, 'inactive': 0},
+      ],
+      'documentsByType': [
+        {'documentType': 'TAX_TOKEN', 'total': 6, 'valid': 3, 'expiringSoon': 2, 'expired': 1, 'permanent': 0},
+      ],
+      'topMaintenanceVehicles': [
+        {'vehicleId': 1, 'vehicleNumber': 'STK-8421', 'brandModel': 'Volvo FH16', 'company': 'Stark Logistics', 'jobCount': 4, 'totalCost': 4500.0},
+      ],
+      'maintenanceByType': [
+        {'label': 'Engine Repair', 'count': 3, 'totalCost': 6000.0},
+      ],
+    };
+
+    final summary = DashboardSummary.fromJson(json);
+    expect(summary.totalVehicles, 12);
+    expect(summary.permanentDocumentsCount, 4);
+    expect(summary.monthlyMaintenanceStats.length, 1);
+    expect(summary.monthlyMaintenanceStats.first.monthLabel, 'Nov 26');
+    expect(summary.vehiclesByCompany.first.label, 'Stark Logistics');
+    expect(summary.documentsByType.first.documentType, 'TAX_TOKEN');
+    expect(summary.topMaintenanceVehicles.first.vehicleNumber, 'STK-8421');
+    expect(summary.maintenanceByType.first.totalCost, 6000.0);
+  });
+
+  testWidgets('Redesigned Dashboard renders KPIs, interactive charts, toggles, and tables', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(const VmsApp(startAuthenticated: true));
+    await tester.pumpAndSettle();
+
+    expect(find.text('TOTAL VEHICLES'), findsOneWidget);
+    expect(find.text('ACTIVE VEHICLES'), findsOneWidget);
+    expect(find.text('UNDER MAINTENANCE'), findsOneWidget);
+    expect(find.text('DOCUMENT EXPIRY'), findsOneWidget);
+    expect(find.text('MAINTENANCE SPEND'), findsOneWidget);
+    expect(find.text('Fleet Operational Status'), findsOneWidget);
+    expect(find.text('Document Expiry Health'), findsOneWidget);
+    expect(find.text('Maintenance Cost & Activity Trend'), findsOneWidget);
+    expect(find.text('Fleet Distribution Breakdown'), findsOneWidget);
+    expect(find.text('Compliance by Document Type'), findsOneWidget);
+    expect(find.text('Urgent Expiry & Compliance Queue'), findsOneWidget);
+    expect(find.text('Maintenance & Spend Ledger'), findsOneWidget);
+
+    // Interactive chart toggles (scroll into view for below-the-fold sections)
+    await tester.tap(find.text('Pie').first);
+    await tester.ensureVisible(find.text('Bar'));
+    await tester.tap(find.text('Bar'));
+    await tester.ensureVisible(find.text('Jobs'));
+    await tester.tap(find.text('Jobs'));
+    await tester.ensureVisible(find.text('Type'));
+    await tester.tap(find.text('Type'));
+    await tester.ensureVisible(find.text('Top Vehicles'));
+    await tester.tap(find.text('Top Vehicles'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Vehicles grouped by classification type'), findsOneWidget);
+    expect(find.text('Highest cumulative maintenance spend per vehicle'), findsOneWidget);
+  });
+
+  test('PaginatedDriverResponse deserializes backend PageResponse correctly', () {
+    final json = {
+      'content': [
+        {
+          'id': 1,
+          'name': 'James Rhodes',
+          'licenseNumber': 'DL-STK-9011',
+          'phone': '+1-555-0191',
+          'status': 'ACTIVE',
+          'createdAt': '2026-01-01T10:00:00',
+        },
+      ],
+      'page': 0,
+      'size': 8,
+      'totalElements': 15,
+      'totalPages': 2,
+      'first': true,
+      'last': false,
+    };
+
+    final parsed = PaginatedDriverResponse.fromJson(json);
+    expect(parsed.content.length, 1);
+    expect(parsed.content.first.name, 'James Rhodes');
+    expect(parsed.totalElements, 15);
+    expect(parsed.totalPages, 2);
+    expect(parsed.size, 8);
+  });
+
+  test('PaginatedMaintenanceResponse deserializes backend PageResponse correctly', () {
+    final json = {
+      'content': [
+        {
+          'id': 1,
+          'vehicleId': 5,
+          'vehicleNumber': 'STK-8421',
+          'serviceDate': '2026-11-20',
+          'maintenanceType': 'Oil Change',
+          'cost': 250.0,
+          'workshopVendor': 'City Lube',
+          'status': 'COMPLETED',
+          'createdAt': '2026-11-20T10:00:00',
+        },
+      ],
+      'page': 0,
+      'size': 8,
+      'totalElements': 9,
+      'totalPages': 2,
+      'first': true,
+      'last': false,
+    };
+
+    final parsed = PaginatedMaintenanceResponse.fromJson(json);
+    expect(parsed.content.length, 1);
+    expect(parsed.content.first.maintenanceType, 'Oil Change');
+    expect(parsed.totalElements, 9);
+    expect(parsed.totalPages, 2);
+  });
+
+  testWidgets('Skeleton loaders render cleanly across desktop and mobile without overflow', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(500, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                TableSkeletonLoader(rows: 3, columns: 5),
+                SizedBox(height: 16),
+                DocumentListSkeletonLoader(items: 2),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.byType(TableSkeletonLoader), findsOneWidget);
+    expect(find.byType(DocumentListSkeletonLoader), findsOneWidget);
+  });
+
+  testWidgets('VmsApp remembers last visited page across reload using SessionService', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    SharedPreferences.setMockInitialValues({
+      'vms_auth_token': 'demo-jwt-token',
+      'vms_auth_user': 'fleet.manager@starkgroup.com',
+      'vms_active_view': 'drivers',
+    });
+
+    await tester.pumpWidget(const VmsApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Driver Management'), findsOneWidget);
+    expect(find.text('Add Driver'), findsOneWidget);
+  });
+
+  testWidgets('Unified Driver, Maintenance, and Document modals support View and pinned inline Edit', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final vmsState = VmsState();
+    final driver = Driver(
+      id: '1',
+      name: 'James Rhodes',
+      licenseNumber: 'DL-STK-9011',
+      phone: '+1-555-0191',
+      status: 'ACTIVE',
+      createdAt: DateTime.now(),
+    );
+
+    final maint = MaintenanceRecord(
+      id: '10',
+      vehicleId: '1',
+      vehicleNumber: 'STK-8421',
+      serviceDate: DateTime(2026, 11, 20),
+      maintenanceType: 'Oil Change',
+      cost: 250.0,
+      workshopVendor: 'City Lube',
+      status: 'COMPLETED',
+      createdAt: DateTime.now(),
+    );
+
+    final doc = VehicleDocument(
+      id: '20',
+      vehicleId: '1',
+      vehicleNumber: 'STK-8421',
+      documentType: 'TAX_TOKEN',
+      documentNumber: 'TAX-99',
+      fileUrl: 'https://storage.cloud.com/tax.pdf',
+      createdAt: DateTime.now(),
+    );
+
+    await tester.pumpWidget(
+      VmsScope(
+        state: vmsState,
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => Column(
+                children: [
+                  ElevatedButton(
+                    onPressed: () => FleetModals.showDriver(context, driver),
+                    child: const Text('Open Driver'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => FleetModals.showMaintenance(context, maint),
+                    child: const Text('Open Maint'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => FleetModals.showDocument(context, doc),
+                    child: const Text('Open Doc'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // 1. Driver modal: View -> Edit -> Cancel -> Close
+    await tester.tap(find.text('Open Driver'));
+    await tester.pumpAndSettle();
+    expect(find.text('James Rhodes'), findsWidgets);
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Save Changes'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    // 2. Maintenance modal: View -> Edit -> Close
+    await tester.tap(find.text('Open Maint'));
+    await tester.pumpAndSettle();
+    expect(find.text('Oil Change'), findsWidgets);
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Save Changes'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
+    // 3. Document modal: View -> Edit -> Close
+    await tester.tap(find.text('Open Doc'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tax Token'), findsWidgets);
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Save Changes'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
   });
 }

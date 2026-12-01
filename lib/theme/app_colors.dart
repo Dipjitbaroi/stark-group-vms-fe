@@ -50,6 +50,9 @@ class AppColors {
   /// Soft Green Background (`#E8F5E9`): Pill background for Active status badges ONLY.
   static const Color greenBackground = Color(0xFFE8F5E9);
 
+  /// Green Border (`#A7F3D0` / `#C8E6C9`): Border for green containers and cards.
+  static const Color greenBorder = Color(0xFFA7F3D0);
+
   /// Red (`#D32F2F`): Delete actions and form/validation error states ONLY.
   static const Color red = Color(0xFFD32F2F);
 

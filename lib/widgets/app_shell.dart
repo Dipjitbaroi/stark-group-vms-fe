@@ -7,6 +7,7 @@ enum AppShellNav {
   dashboard,
   vehicles,
   drivers,
+  documents,
   maintenance,
   register,
 }
@@ -19,7 +20,7 @@ enum AppShellNav {
 /// - Automatic drawer collapse on tablet/mobile (< 900px)
 /// - Standardized top page header with top-left title and top-right primary action
 /// - Clean responsive layout with zero overflows
-class AppShell extends StatelessWidget {
+class AppShell extends StatefulWidget {
   final AppShellNav currentNav;
   final String title;
   final String? subtitle;
@@ -41,11 +42,19 @@ class AppShell extends StatelessWidget {
   static const double _sidebarWidth = 260;
 
   @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
-    final isCompact = screenWidth < _breakpointTablet;
+    final isCompact = screenWidth < AppShell._breakpointTablet;
 
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: AppColors.softGray,
       drawer: isCompact ? _buildDrawer(context) : null,
       body: Row(
@@ -54,7 +63,7 @@ class AppShell extends StatelessWidget {
           // Persistent Sidebar on Desktop
           if (!isCompact)
             SizedBox(
-              width: _sidebarWidth,
+              width: AppShell._sidebarWidth,
               child: _buildSidebarContent(context, isDrawer: false),
             ),
           // Main Workspace
@@ -66,7 +75,7 @@ class AppShell extends StatelessWidget {
                 Expanded(
                   child: Container(
                     color: AppColors.softGray,
-                    child: child,
+                    child: widget.child,
                   ),
                 ),
               ],
@@ -198,7 +207,17 @@ class AppShell extends StatelessWidget {
                     nav: AppShellNav.drivers,
                     label: 'Drivers',
                     icon: Icons.badge_rounded,
-                    count: vmsState.drivers.length,
+                    count: vmsState.totalDriversCount,
+                    isDrawer: isDrawer,
+                  ),
+                  const SizedBox(height: 4),
+                  _buildNavItem(
+                    context: context,
+                    nav: AppShellNav.documents,
+                    label: 'Documents',
+                    icon: Icons.folder_shared_rounded,
+                    count: vmsState.totalDocumentsCount > 0 ? vmsState.totalDocumentsCount : null,
+                    warningCount: vmsState.urgentDocumentsCount > 0 ? vmsState.urgentDocumentsCount : null,
                     isDrawer: isDrawer,
                   ),
                   const SizedBox(height: 4),
@@ -279,7 +298,7 @@ class AppShell extends StatelessWidget {
                           Text(
                             vmsState.currentUser.isNotEmpty
                                 ? vmsState.currentUser
-                                : 'fleet.manager@starkgroup.com',
+                                : 'Fleet Administrator',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 11,
@@ -333,16 +352,17 @@ class AppShell extends StatelessWidget {
     required String label,
     required IconData icon,
     int? count,
+    int? warningCount,
     required bool isDrawer,
   }) {
-    final bool isSelected = currentNav == nav;
+    final bool isSelected = widget.currentNav == nav;
 
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: () {
           if (isDrawer) Navigator.of(context).pop();
-          onNavSelected?.call(nav);
+          widget.onNavSelected?.call(nav);
         },
         borderRadius: BorderRadius.circular(8),
         child: Container(
@@ -395,6 +415,30 @@ class AppShell extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (warningCount != null && warningCount > 0)
+                Container(
+                  margin: const EdgeInsets.only(left: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.red,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, size: 11, color: AppColors.white),
+                      const SizedBox(width: 2),
+                      Text(
+                        warningCount.toString(),
+                        style: const TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
@@ -402,10 +446,16 @@ class AppShell extends StatelessWidget {
     );
   }
 
-  /// Top Page Header
+  /// Top Page Header (Mobile responsive with reliable drawer trigger)
   Widget _buildStandardHeader(BuildContext context, {required bool showMenuButton}) {
+    final screenWidth = MediaQuery.of(context).size.width;
+    final bool isMobile = screenWidth < 600;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+      padding: EdgeInsets.symmetric(
+        horizontal: isMobile ? 12 : 24,
+        vertical: isMobile ? 10 : 16,
+      ),
       decoration: const BoxDecoration(
         color: AppColors.white,
         border: Border(
@@ -416,9 +466,12 @@ class AppShell extends StatelessWidget {
         children: [
           if (showMenuButton) ...[
             IconButton(
-              icon: const Icon(Icons.menu_rounded, color: AppColors.charcoal),
-              onPressed: () => Scaffold.of(context).openDrawer(),
+              icon: const Icon(Icons.menu_rounded, color: AppColors.charcoal, size: 22),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
               tooltip: 'Open navigation drawer',
+              splashRadius: 20,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
             ),
             const SizedBox(width: 8),
           ],
@@ -428,31 +481,33 @@ class AppShell extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 22,
+                  widget.title,
+                  style: TextStyle(
+                    fontSize: isMobile ? 16 : 22,
                     fontWeight: FontWeight.w800,
                     color: AppColors.deepBlue,
                     letterSpacing: -0.2,
                   ),
+                  overflow: TextOverflow.ellipsis,
                 ),
-                if (subtitle != null) ...[
+                if (widget.subtitle != null && !isMobile) ...[
                   const SizedBox(height: 2),
                   Text(
-                    subtitle!,
+                    widget.subtitle!,
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w400,
                       color: AppColors.charcoalSecondary,
                     ),
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ],
             ),
           ),
-          if (primaryAction != null) ...[
-            const SizedBox(width: 16),
-            primaryAction!,
+          if (widget.primaryAction != null) ...[
+            SizedBox(width: isMobile ? 8 : 16),
+            widget.primaryAction!,
           ],
         ],
       ),

@@ -9,6 +9,7 @@ class VehicleDocument {
   final String? publicId;
   final DateTime? issueDate;
   final DateTime? expiryDate;
+  final DateTime? renewDate;
   final String? notes;
   final String expiryStatus; // 'VALID', 'EXPIRING_SOON', 'EXPIRED'
   final int? daysUntilExpiry;
@@ -24,15 +25,19 @@ class VehicleDocument {
     this.publicId,
     this.issueDate,
     this.expiryDate,
+    this.renewDate,
     this.notes,
     this.expiryStatus = 'VALID',
     this.daysUntilExpiry,
     required this.createdAt,
   });
 
-  bool get isExpired => expiryStatus == 'EXPIRED';
-  bool get isExpiringSoon => expiryStatus == 'EXPIRING_SOON';
-  bool get isValid => expiryStatus == 'VALID';
+  bool get isPermanentRegistration => documentType == 'REGISTRATION';
+  bool get requiresRenewAndExpiry => documentType == 'TAX_TOKEN' || documentType == 'INSURANCE' || documentType == 'FITNESS_CERTIFICATE';
+
+  bool get isExpired => isPermanentRegistration ? false : expiryStatus == 'EXPIRED';
+  bool get isExpiringSoon => isPermanentRegistration ? false : expiryStatus == 'EXPIRING_SOON';
+  bool get isValid => isPermanentRegistration ? true : expiryStatus == 'VALID';
 
   factory VehicleDocument.fromJson(Map<String, dynamic> json) {
     DateTime? issue;
@@ -42,6 +47,10 @@ class VehicleDocument {
     DateTime? expiry;
     if (json['expiryDate'] != null) {
       expiry = DateTime.tryParse(json['expiryDate'].toString());
+    }
+    DateTime? renew;
+    if (json['renewDate'] != null) {
+      renew = DateTime.tryParse(json['renewDate'].toString());
     }
 
     return VehicleDocument(
@@ -54,6 +63,7 @@ class VehicleDocument {
       publicId: json['publicId'] as String?,
       issueDate: issue,
       expiryDate: expiry,
+      renewDate: renew,
       notes: json['notes'] as String?,
       expiryStatus: json['expiryStatus'] as String? ?? 'VALID',
       daysUntilExpiry: json['daysUntilExpiry'] is num ? (json['daysUntilExpiry'] as num).toInt() : null,
@@ -71,6 +81,7 @@ class VehicleDocument {
       'publicId': publicId,
       'issueDate': issueDate?.toIso8601String().substring(0, 10),
       'expiryDate': expiryDate?.toIso8601String().substring(0, 10),
+      'renewDate': renewDate?.toIso8601String().substring(0, 10),
       'notes': notes,
     };
   }
