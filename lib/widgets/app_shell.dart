@@ -4,7 +4,10 @@ import '../theme/app_colors.dart';
 
 /// Navigation items supported by the AppShell.
 enum AppShellNav {
+  dashboard,
   vehicles,
+  drivers,
+  maintenance,
   register,
 }
 
@@ -35,18 +38,15 @@ class AppShell extends StatelessWidget {
   });
 
   static const double _breakpointTablet = 900;
-  static const double _breakpointMobile = 600;
   static const double _sidebarWidth = 260;
 
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isCompact = screenWidth < _breakpointTablet;
-    final isMobile = screenWidth < _breakpointMobile;
 
     return Scaffold(
       backgroundColor: AppColors.softGray,
-      // On compact viewports, provide a drawer with identical Deep Blue branding
       drawer: isCompact ? _buildDrawer(context) : null,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -62,11 +62,7 @@ class AppShell extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildStandardHeader(
-                  context,
-                  showMenuButton: isCompact,
-                  isMobile: isMobile,
-                ),
+                _buildStandardHeader(context, showMenuButton: isCompact),
                 Expanded(
                   child: Container(
                     color: AppColors.softGray,
@@ -131,16 +127,16 @@ class AppShell extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'VMS',
+                        'STARK VMS',
                         style: TextStyle(
-                          fontSize: 18,
+                          fontSize: 17,
                           fontWeight: FontWeight.w800,
                           color: AppColors.white,
                           letterSpacing: 0.8,
                         ),
                       ),
                       Text(
-                        'Vehicle Management',
+                        'Fleet Enterprise OS',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 11,
@@ -151,13 +147,6 @@ class AppShell extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (isDrawer)
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, color: AppColors.white, size: 22),
-                    tooltip: 'Close Menu',
-                    splashRadius: 20,
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
               ],
             ),
           ),
@@ -169,44 +158,82 @@ class AppShell extends StatelessWidget {
           const SizedBox(height: 16),
 
           // --- Navigation Items ---
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  child: Text(
-                    'MAIN NAVIGATION',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFFA5C2DE),
-                      letterSpacing: 0.8,
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Text(
+                      'FLEET OPERATIONS',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFA5C2DE),
+                        letterSpacing: 0.8,
+                      ),
                     ),
                   ),
-                ),
-                _buildNavItem(
-                  context: context,
-                  nav: AppShellNav.vehicles,
-                  label: 'Vehicles',
-                  icon: Icons.directions_car_rounded,
-                  count: vmsState.totalCount,
-                  isDrawer: isDrawer,
-                ),
-                const SizedBox(height: 4),
-                _buildNavItem(
-                  context: context,
-                  nav: AppShellNav.register,
-                  label: 'Register Vehicle',
-                  icon: Icons.add_circle_outline_rounded,
-                  isDrawer: isDrawer,
-                ),
-              ],
+                  _buildNavItem(
+                    context: context,
+                    nav: AppShellNav.dashboard,
+                    label: 'Dashboard',
+                    icon: Icons.dashboard_rounded,
+                    isDrawer: isDrawer,
+                  ),
+                  const SizedBox(height: 4),
+                  _buildNavItem(
+                    context: context,
+                    nav: AppShellNav.vehicles,
+                    label: 'Vehicles',
+                    icon: Icons.directions_car_rounded,
+                    count: vmsState.totalCount,
+                    isDrawer: isDrawer,
+                  ),
+                  const SizedBox(height: 4),
+                  _buildNavItem(
+                    context: context,
+                    nav: AppShellNav.drivers,
+                    label: 'Drivers',
+                    icon: Icons.badge_rounded,
+                    count: vmsState.drivers.length,
+                    isDrawer: isDrawer,
+                  ),
+                  const SizedBox(height: 4),
+                  _buildNavItem(
+                    context: context,
+                    nav: AppShellNav.maintenance,
+                    label: 'Maintenance',
+                    icon: Icons.build_rounded,
+                    count: vmsState.maintenanceCount > 0 ? vmsState.maintenanceCount : null,
+                    isDrawer: isDrawer,
+                  ),
+                  const SizedBox(height: 16),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    child: Text(
+                      'ASSET REGISTRY',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFA5C2DE),
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ),
+                  _buildNavItem(
+                    context: context,
+                    nav: AppShellNav.register,
+                    label: 'Register Vehicle',
+                    icon: Icons.add_circle_outline_rounded,
+                    isDrawer: isDrawer,
+                  ),
+                ],
+              ),
             ),
           ),
-
-          const Spacer(),
 
           // --- Bottom User Profile & Sign Out ---
           const Divider(
@@ -222,8 +249,8 @@ class AppShell extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 32,
-                      height: 32,
+                      width: 34,
+                      height: 34,
                       decoration: const BoxDecoration(
                         color: Color(0xFF2E6A9E),
                         shape: BoxShape.circle,
@@ -242,7 +269,7 @@ class AppShell extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Text(
-                            'Fleet Admin',
+                            'Fleet Manager',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -252,7 +279,7 @@ class AppShell extends StatelessWidget {
                           Text(
                             vmsState.currentUser.isNotEmpty
                                 ? vmsState.currentUser
-                                : 'manager@stark.com',
+                                : 'fleet.manager@starkgroup.com',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 11,
@@ -272,21 +299,20 @@ class AppShell extends StatelessWidget {
                   },
                   icon: const Icon(
                     Icons.logout_rounded,
-                    size: 15,
-                    color: Color(0xFFE2EBF4),
+                    size: 16,
+                    color: Color(0xFFD6E4F0),
                   ),
                   label: const Text(
                     'Sign Out',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFFE2EBF4),
+                      color: Color(0xFFD6E4F0),
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.transparent,
-                    side: const BorderSide(color: Color(0xFF3872A4), width: 1),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    side: const BorderSide(color: Color(0xFF3B72A4), width: 1),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -300,7 +326,7 @@ class AppShell extends StatelessWidget {
     );
   }
 
-  /// Individual Navigation Button in Sidebar
+  /// Interactive navigation button in sidebar
   Widget _buildNavItem({
     required BuildContext context,
     required AppShellNav nav,
@@ -313,34 +339,31 @@ class AppShell extends StatelessWidget {
 
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         onTap: () {
-          if (isDrawer) {
-            Navigator.of(context).pop();
-          }
-          if (onNavSelected != null) {
-            onNavSelected!(nav);
-          }
+          if (isDrawer) Navigator.of(context).pop();
+          onNavSelected?.call(nav);
         },
         borderRadius: BorderRadius.circular(8),
-        hoverColor: const Color(0xFF28608F),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF173B5C) : Colors.transparent,
+            color: isSelected
+                ? AppColors.white.withValues(alpha: 0.16)
+                : Colors.transparent,
             borderRadius: BorderRadius.circular(8),
-            border: isSelected
-                ? const Border(
-                    left: BorderSide(color: AppColors.corporateBlue, width: 3),
-                  )
-                : null,
+            border: Border.all(
+              color: isSelected
+                  ? AppColors.white.withValues(alpha: 0.25)
+                  : Colors.transparent,
+              width: 1,
+            ),
           ),
           child: Row(
             children: [
               Icon(
                 icon,
-                size: 18,
+                size: 20,
                 color: isSelected ? AppColors.white : const Color(0xFFD6E4F0),
               ),
               const SizedBox(width: 12),
@@ -349,8 +372,8 @@ class AppShell extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontSize: 14,
-                    fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                    color: isSelected ? AppColors.white : const Color(0xFFE5EEF7),
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: isSelected ? AppColors.white : const Color(0xFFD6E4F0),
                   ),
                 ),
               ),
@@ -358,11 +381,13 @@ class AppShell extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
-                    color: isSelected ? AppColors.corporateBlue : const Color(0xFF28608F),
+                    color: isSelected
+                        ? AppColors.corporateBlue
+                        : AppColors.white.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Text(
-                    '$count',
+                    count.toString(),
                     style: const TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -377,19 +402,10 @@ class AppShell extends StatelessWidget {
     );
   }
 
-  /// Standard Page Header displayed in the workspace
-  /// Left: Page title in Deep Blue (#1F4E79)
-  /// Right: Primary action button (Register Vehicle or custom)
-  Widget _buildStandardHeader(
-    BuildContext context, {
-    required bool showMenuButton,
-    required bool isMobile,
-  }) {
+  /// Top Page Header
+  Widget _buildStandardHeader(BuildContext context, {required bool showMenuButton}) {
     return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 14 : 24,
-        vertical: isMobile ? 10 : 16,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
       decoration: const BoxDecoration(
         color: AppColors.white,
         border: Border(
@@ -397,22 +413,15 @@ class AppShell extends StatelessWidget {
         ),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           if (showMenuButton) ...[
-            Builder(
-              builder: (scaffoldContext) => IconButton(
-                icon: const Icon(Icons.menu_rounded, color: AppColors.deepBlue),
-                tooltip: 'Open Menu',
-                splashRadius: 20,
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                onPressed: () => Scaffold.of(scaffoldContext).openDrawer(),
-              ),
+            IconButton(
+              icon: const Icon(Icons.menu_rounded, color: AppColors.charcoal),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+              tooltip: 'Open navigation drawer',
             ),
-            SizedBox(width: isMobile ? 6 : 10),
+            const SizedBox(width: 8),
           ],
-          // Top Left Title
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,21 +429,17 @@ class AppShell extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: isMobile ? 18 : 22,
-                    fontWeight: FontWeight.w700,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
                     color: AppColors.deepBlue,
-                    letterSpacing: -0.3,
+                    letterSpacing: -0.2,
                   ),
                 ),
-                if (subtitle != null && !isMobile) ...[
+                if (subtitle != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w400,
@@ -445,9 +450,8 @@ class AppShell extends StatelessWidget {
               ],
             ),
           ),
-          // Top Right Action
           if (primaryAction != null) ...[
-            SizedBox(width: isMobile ? 8 : 16),
+            const SizedBox(width: 16),
             primaryAction!,
           ],
         ],

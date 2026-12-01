@@ -1,11 +1,5 @@
 /// Model representing a vehicle record in Stark Group VMS.
-/// Contains all 6 required fields:
-/// - vehicleNumber
-/// - company
-/// - type
-/// - brand
-/// - model
-/// - status
+/// Contains core vehicle specs plus driver assignment and document/maintenance metrics.
 class Vehicle {
   final String id;
   final String vehicleNumber;
@@ -13,7 +7,14 @@ class Vehicle {
   final String type;
   final String brand;
   final String model;
-  final String status; // 'Active' or 'Inactive'
+  final String status; // 'Active', 'Inactive', 'Maintenance'
+  final String? driverId;
+  final String? driverName;
+  final String? driverPhone;
+  final String? driverLicenseNumber;
+  final int documentCount;
+  final int maintenanceCount;
+  final String overallDocumentStatus; // 'VALID', 'EXPIRING_SOON', 'EXPIRED', 'NO_DOCUMENTS'
   final DateTime createdAt;
 
   const Vehicle({
@@ -24,10 +25,25 @@ class Vehicle {
     required this.brand,
     required this.model,
     required this.status,
+    this.driverId,
+    this.driverName,
+    this.driverPhone,
+    this.driverLicenseNumber,
+    this.documentCount = 0,
+    this.maintenanceCount = 0,
+    this.overallDocumentStatus = 'NO_DOCUMENTS',
     required this.createdAt,
   });
 
   bool get isActive => status.toLowerCase() == 'active';
+  bool get isUnderMaintenance =>
+      status.toLowerCase() == 'maintenance' || status.toLowerCase() == 'under maintenance';
+  bool get isInactive => status.toLowerCase() == 'inactive';
+
+  bool get hasDriver => driverName != null && driverName!.isNotEmpty;
+
+  bool get isExpiredDocument => overallDocumentStatus == 'EXPIRED';
+  bool get isExpiringSoonDocument => overallDocumentStatus == 'EXPIRING_SOON';
 
   factory Vehicle.fromJson(Map<String, dynamic> json) {
     return Vehicle(
@@ -38,6 +54,13 @@ class Vehicle {
       brand: json['brand'] as String? ?? '',
       model: json['model'] as String? ?? '',
       status: json['status'] as String? ?? 'Active',
+      driverId: json['driverId']?.toString(),
+      driverName: json['driverName'] as String?,
+      driverPhone: json['driverPhone'] as String?,
+      driverLicenseNumber: json['driverLicenseNumber'] as String?,
+      documentCount: json['documentCount'] is num ? (json['documentCount'] as num).toInt() : 0,
+      maintenanceCount: json['maintenanceCount'] is num ? (json['maintenanceCount'] as num).toInt() : 0,
+      overallDocumentStatus: json['overallDocumentStatus'] as String? ?? 'NO_DOCUMENTS',
       createdAt: json['createdAt'] != null
           ? (DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now())
           : DateTime.now(),
@@ -45,7 +68,7 @@ class Vehicle {
   }
 
   Map<String, dynamic> toJson() {
-    return {
+    final map = <String, dynamic>{
       'vehicleNumber': vehicleNumber,
       'company': company,
       'type': type,
@@ -53,6 +76,10 @@ class Vehicle {
       'model': model,
       'status': status,
     };
+    if (driverId != null && driverId!.isNotEmpty) {
+      map['driverId'] = int.tryParse(driverId!) ?? driverId;
+    }
+    return map;
   }
 
   Vehicle copyWith({
@@ -63,6 +90,13 @@ class Vehicle {
     String? brand,
     String? model,
     String? status,
+    String? driverId,
+    String? driverName,
+    String? driverPhone,
+    String? driverLicenseNumber,
+    int? documentCount,
+    int? maintenanceCount,
+    String? overallDocumentStatus,
     DateTime? createdAt,
   }) {
     return Vehicle(
@@ -73,44 +107,62 @@ class Vehicle {
       brand: brand ?? this.brand,
       model: model ?? this.model,
       status: status ?? this.status,
+      driverId: driverId ?? this.driverId,
+      driverName: driverName ?? this.driverName,
+      driverPhone: driverPhone ?? this.driverPhone,
+      driverLicenseNumber: driverLicenseNumber ?? this.driverLicenseNumber,
+      documentCount: documentCount ?? this.documentCount,
+      maintenanceCount: maintenanceCount ?? this.maintenanceCount,
+      overallDocumentStatus: overallDocumentStatus ?? this.overallDocumentStatus,
       createdAt: createdAt ?? this.createdAt,
     );
   }
 
-  /// Initial realistic enterprise mock data for Stark Group VMS.
+  /// Initial mock fleet data for offline / preview
   static List<Vehicle> get initialMockVehicles => [
         Vehicle(
-          id: 'vms-001',
+          id: '1',
           vehicleNumber: 'STK-8421',
           company: 'Stark Logistics',
           type: 'Heavy Truck',
           brand: 'Volvo',
           model: 'FH16 750',
           status: 'Active',
+          driverName: 'James Rhodes',
+          documentCount: 2,
+          maintenanceCount: 2,
+          overallDocumentStatus: 'EXPIRING_SOON',
           createdAt: DateTime(2026, 1, 15),
         ),
         Vehicle(
-          id: 'vms-002',
+          id: '2',
           vehicleNumber: 'STK-2104',
           company: 'Stark Industries',
           type: 'Cargo Van',
           brand: 'Mercedes-Benz',
           model: 'Sprinter 314',
           status: 'Active',
+          driverName: 'Harold Hogan',
+          documentCount: 1,
+          overallDocumentStatus: 'VALID',
           createdAt: DateTime(2026, 2, 3),
         ),
         Vehicle(
-          id: 'vms-003',
+          id: '3',
           vehicleNumber: 'STK-9055',
           company: 'Apex Fleet Corp',
           type: 'SUV',
           brand: 'Toyota',
           model: 'Land Cruiser 300',
-          status: 'Active',
+          status: 'Maintenance',
+          driverName: 'Sam Wilson',
+          documentCount: 1,
+          overallDocumentStatus: 'EXPIRED',
+          maintenanceCount: 1,
           createdAt: DateTime(2026, 2, 20),
         ),
         Vehicle(
-          id: 'vms-004',
+          id: '4',
           vehicleNumber: 'STK-3312',
           company: 'Stark Logistics',
           type: 'Pickup',
@@ -120,7 +172,7 @@ class Vehicle {
           createdAt: DateTime(2026, 3, 1),
         ),
         Vehicle(
-          id: 'vms-005',
+          id: '5',
           vehicleNumber: 'STK-5520',
           company: 'Apex Fleet Corp',
           type: 'Sedan',
@@ -129,29 +181,8 @@ class Vehicle {
           status: 'Inactive',
           createdAt: DateTime(2026, 3, 12),
         ),
-        Vehicle(
-          id: 'vms-006',
-          vehicleNumber: 'STK-7744',
-          company: 'Stark Industries',
-          type: 'Delivery Truck',
-          brand: 'Isuzu',
-          model: 'N-Series NPR',
-          status: 'Active',
-          createdAt: DateTime(2026, 3, 28),
-        ),
-        Vehicle(
-          id: 'vms-007',
-          vehicleNumber: 'STK-1198',
-          company: 'Stark Logistics',
-          type: 'Heavy Hauler',
-          brand: 'Scania',
-          model: 'R 500 V8',
-          status: 'Inactive',
-          createdAt: DateTime(2026, 4, 2),
-        ),
       ];
 
-  /// Standard vehicle type options for dropdowns.
   static const List<String> standardTypes = [
     'Heavy Truck',
     'Cargo Van',
@@ -163,7 +194,6 @@ class Vehicle {
     'Electric Fleet',
   ];
 
-  /// Standard company options for dropdowns / autocomplete.
   static const List<String> standardCompanies = [
     'Stark Logistics',
     'Stark Industries',
@@ -171,9 +201,9 @@ class Vehicle {
     'Global Transit Ltd',
   ];
 
-  /// Standard status options.
   static const List<String> standardStatuses = [
     'Active',
     'Inactive',
+    'Maintenance',
   ];
 }

@@ -72,4 +72,14 @@ class AppColors {
 
   /// Neutral Status Background (`#F3F4F6`): For Inactive status badges.
   static const Color neutralStatusBackground = Color(0xFFF3F4F6);
+
+  // --- AMBER / WARNING (Expiring soon, warning alerts) ---
+  static const Color amber = Color(0xFFD97706);
+  static const Color amberBackground = Color(0xFFFEF3C7);
+  static const Color amberBorder = Color(0xFFFDE68A);
+
+  // --- PURPLE / MAINTENANCE (Under Maintenance status) ---
+  static const Color purple = Color(0xFF7C3AED);
+  static const Color purpleBackground = Color(0xFFF3E8FF);
+  static const Color purpleBorder = Color(0xFFDDD6FE);
 }

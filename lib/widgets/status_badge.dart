@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 
-/// Reusable Stark Group VMS Status Badge.
-///
-/// Strictly adheres to color tokens:
-/// - Green (`#2E7D32`): Active / Success status badges ONLY with soft green pill background.
-/// - Neutral Gray (`#6B7280`): Inactive status badges with neutral gray pill background.
+/// Reusable Stark Group VMS Status Badge supporting:
+/// - Active (Green)
+/// - Inactive (Neutral Gray)
+/// - Maintenance (Purple/Amber)
 class StatusBadge extends StatelessWidget {
   final String status;
 
@@ -14,30 +13,40 @@ class StatusBadge extends StatelessWidget {
     required this.status,
   });
 
-  bool get _isActive => status.trim().toLowerCase() == 'active';
-
   @override
   Widget build(BuildContext context) {
-    final bool active = _isActive;
+    final s = status.trim().toLowerCase();
+    final bool active = s == 'active';
+    final bool maintenance = s == 'maintenance' || s == 'under maintenance';
 
-    final Color backgroundColor =
-        active ? AppColors.greenBackground : AppColors.neutralStatusBackground;
-    final Color textColor =
-        active ? AppColors.green : AppColors.neutralStatusText;
-    final Color dotColor =
-        active ? AppColors.green : AppColors.neutralStatusText;
+    Color backgroundColor;
+    Color textColor;
+    Color dotColor;
+    Color borderColor;
+
+    if (active) {
+      backgroundColor = AppColors.greenBackground;
+      textColor = AppColors.green;
+      dotColor = AppColors.green;
+      borderColor = const Color(0xFFC8E6C9);
+    } else if (maintenance) {
+      backgroundColor = AppColors.purpleBackground;
+      textColor = AppColors.purple;
+      dotColor = AppColors.purple;
+      borderColor = AppColors.purpleBorder;
+    } else {
+      backgroundColor = AppColors.neutralStatusBackground;
+      textColor = AppColors.neutralStatusText;
+      dotColor = AppColors.neutralStatusText;
+      borderColor = const Color(0xFFE5E7EB);
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: active
-              ? const Color(0xFFC8E6C9)
-              : const Color(0xFFE5E7EB),
-          width: 1,
-        ),
+        border: Border.all(color: borderColor, width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

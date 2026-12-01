@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/driver.dart';
 import '../models/vehicle.dart';
 import '../services/api_exception.dart';
 import '../state/vms_state.dart';
@@ -8,23 +9,7 @@ import '../widgets/labeled_form_field.dart';
 import '../widgets/primary_button.dart';
 
 /// Screen for Registering a New Vehicle or Editing an Existing Vehicle.
-///
-/// Features:
-/// - Supports both Create (empty form) and Edit (pre-filled fields)
-/// - White (#FFFFFF) form card with subtle 1px border (#E5E7EB)
-/// - Consistent top-aligned labels in Charcoal (#1F2937)
-/// - Subtle input borders with focus highlight in Corporate Blue (#5B9BD5)
-/// - Validation error messages in Red (#D32F2F)
-/// - All 6 required vehicle fields:
-///   1. Vehicle Number
-///   2. Company
-///   3. Type
-///   4. Brand
-///   5. Model
-///   6. Status
-/// - Corporate Blue (#5B9BD5) primary Save/Update button
-/// - Clean secondary Cancel button
-/// - Updates local mock state smoothly without API calls
+/// Supports Status (Active, Inactive, Maintenance) & Driver Assignment.
 class RegisterEditVehicleScreen extends StatefulWidget {
   final Vehicle? vehicleToEdit;
   final VoidCallback onFinished;
@@ -54,6 +39,7 @@ class _RegisterEditVehicleScreenState extends State<RegisterEditVehicleScreen> {
 
   String? _selectedType;
   String? _selectedStatus;
+  String? _selectedDriverId;
   bool _isSaving = false;
   String? _serverErrorMessage;
 
@@ -69,6 +55,14 @@ class _RegisterEditVehicleScreenState extends State<RegisterEditVehicleScreen> {
 
     _selectedType = v?.type ?? Vehicle.standardTypes.first;
     _selectedStatus = v?.status ?? 'Active';
+    _selectedDriverId = v?.driverId;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final state = VmsScope.of(context);
+      if (state.drivers.isEmpty) {
+        state.fetchDrivers();
+      }
+    });
   }
 
   @override
@@ -102,6 +96,7 @@ class _RegisterEditVehicleScreenState extends State<RegisterEditVehicleScreen> {
           brand: _brandController.text.trim(),
           model: _modelController.text.trim(),
           status: _selectedStatus ?? 'Active',
+          driverId: _selectedDriverId,
         );
         await vmsState.updateVehicle(updated);
 
@@ -127,6 +122,7 @@ class _RegisterEditVehicleScreenState extends State<RegisterEditVehicleScreen> {
           brand: _brandController.text.trim(),
           model: _modelController.text.trim(),
           status: _selectedStatus ?? 'Active',
+          driverId: _selectedDriverId,
           createdAt: DateTime.now(),
         );
         final created = await vmsState.addVehicle(newVehicle);
@@ -150,15 +146,17 @@ class _RegisterEditVehicleScreenState extends State<RegisterEditVehicleScreen> {
         widget.onFinished();
       }
     } on ApiException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _serverErrorMessage = e.message;
-      });
+      if (mounted) {
+        setState(() {
+          _serverErrorMessage = e.message;
+        });
+      }
     } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _serverErrorMessage = 'Network error communicating with VMS backend.';
-      });
+      if (mounted) {
+        setState(() {
+          _serverErrorMessage = 'An unexpected error occurred while saving.';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -168,335 +166,288 @@ class _RegisterEditVehicleScreenState extends State<RegisterEditVehicleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isCompact = screenWidth < 900;
+    final vmsState = VmsScope.of(context);
+    final isCompact = MediaQuery.of(context).size.width < 900;
 
     return SingleChildScrollView(
       padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 16 : 28,
+        horizontal: isCompact ? 16 : 32,
         vertical: 24,
       ),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 820),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Form Card Container
-              Container(
-                padding: EdgeInsets.all(isCompact ? 20 : 32),
-                decoration: BoxDecoration(
-                  color: AppColors.white,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border, width: 1),
-                ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Form Header
-                      Row(
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: AppColors.border, width: 1),
+            ),
+            padding: EdgeInsets.all(isCompact ? 20 : 32),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    widget.isEditing
+                        ? 'Edit Vehicle Specifications'
+                        : 'Register New Fleet Asset',
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.deepBlue,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    widget.isEditing
+                        ? 'Modify transport asset specifications, status, and driver assignment.'
+                        : 'Add a new transport asset to the corporate fleet registry.',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: AppColors.charcoalSecondary,
+                    ),
+                  ),
+                  const Divider(height: 32, color: AppColors.border),
+
+                  if (_serverErrorMessage != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppColors.redBackground,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: AppColors.redBorder),
+                      ),
+                      child: Row(
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.corporateBlue.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Icon(
-                              widget.isEditing
-                                  ? Icons.edit_note_rounded
-                                  : Icons.app_registration_rounded,
-                              color: AppColors.deepBlue,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
+                          const Icon(Icons.error_outline_rounded, color: AppColors.red, size: 20),
+                          const SizedBox(width: 10),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  widget.isEditing
-                                      ? 'Edit Vehicle Details'
-                                      : 'Register New Fleet Vehicle',
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.deepBlue,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  widget.isEditing
-                                      ? 'Modify the vehicle record information below. All changes update local state immediately.'
-                                      : 'Complete all 6 mandatory vehicle specifications to register this asset in the fleet.',
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w400,
-                                    color: AppColors.charcoalSecondary,
-                                  ),
-                                ),
-                              ],
+                            child: Text(
+                              _serverErrorMessage!,
+                              style: const TextStyle(color: AppColors.red, fontSize: 13, fontWeight: FontWeight.w500),
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 24),
-                      const Divider(height: 1, color: AppColors.border),
-                      const SizedBox(height: 24),
+                    ),
+                    const SizedBox(height: 20),
+                  ],
 
-                      // Inline Server Error Banner (e.g. 409 Conflict duplicate Vehicle Number or 400 Bad Request)
-                      if (_serverErrorMessage != null) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: AppColors.redBackground,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.redBorder, width: 1),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(
-                                Icons.error_outline_rounded,
-                                color: AppColors.red,
-                                size: 20,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  _serverErrorMessage!,
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w500,
-                                    color: AppColors.red,
-                                  ),
-                                ),
-                              ),
-                            ],
+                  // Field 1: Vehicle Number
+                  LabeledFormField(
+                    label: 'Vehicle Registration Number',
+                    controller: _vehicleNumberController,
+                    hintText: 'e.g., STK-8421, TX-904-B',
+                    isRequired: true,
+                    textCapitalization: TextCapitalization.characters,
+                    validator: (value) {
+                      if (value == null || value.trim().isEmpty) {
+                        return 'Vehicle number is required';
+                      }
+                      if (value.trim().length > 50) {
+                        return 'Vehicle number must not exceed 50 characters';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Fields 2 & 3: Company & Type
+                  if (isCompact) ...[
+                    LabeledDropdown<String>(
+                      label: 'Operating Subsidiary Company',
+                      value: _companyController.text,
+                      items: Vehicle.standardCompanies
+                          .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                          .toList(),
+                      isRequired: true,
+                      onChanged: (val) {
+                        if (val != null) _companyController.text = val;
+                      },
+                    ),
+                    const SizedBox(height: 20),
+                    LabeledDropdown<String>(
+                      label: 'Vehicle Classification / Type',
+                      value: _selectedType,
+                      items: Vehicle.standardTypes
+                          .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                          .toList(),
+                      isRequired: true,
+                      onChanged: (val) => setState(() => _selectedType = val),
+                    ),
+                  ] else ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: LabeledDropdown<String>(
+                            label: 'Operating Subsidiary Company',
+                            value: _companyController.text,
+                            items: Vehicle.standardCompanies
+                                .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                                .toList(),
+                            isRequired: true,
+                            onChanged: (val) {
+                              if (val != null) _companyController.text = val;
+                            },
                           ),
                         ),
-                        const SizedBox(height: 20),
-                      ],
-
-                      // Field 1 & 2: Vehicle Number & Company
-                      if (isCompact) ...[
-                        _buildVehicleNumberField(),
-                        const SizedBox(height: 18),
-                        _buildCompanyField(),
-                      ] else ...[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _buildVehicleNumberField()),
-                            const SizedBox(width: 20),
-                            Expanded(child: _buildCompanyField()),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-
-                      // Field 3 & 4: Type & Brand
-                      if (isCompact) ...[
-                        _buildTypeDropdown(),
-                        const SizedBox(height: 18),
-                        _buildBrandField(),
-                      ] else ...[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _buildTypeDropdown()),
-                            const SizedBox(width: 20),
-                            Expanded(child: _buildBrandField()),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 18),
-
-                      // Field 5 & 6: Model & Status
-                      if (isCompact) ...[
-                        _buildModelField(),
-                        const SizedBox(height: 18),
-                        _buildStatusDropdown(),
-                      ] else ...[
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(child: _buildModelField()),
-                            const SizedBox(width: 20),
-                            Expanded(child: _buildStatusDropdown()),
-                          ],
-                        ),
-                      ],
-                      const SizedBox(height: 32),
-                      const Divider(height: 1, color: AppColors.border),
-                      const SizedBox(height: 24),
-
-                      // Action Buttons
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          OutlinedButton(
-                            onPressed: _isSaving ? null : widget.onCancel,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.charcoal,
-                              side: const BorderSide(color: AppColors.border, width: 1),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 12,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-                            child: const Text('Cancel'),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: LabeledDropdown<String>(
+                            label: 'Vehicle Classification / Type',
+                            value: _selectedType,
+                            items: Vehicle.standardTypes
+                                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                                .toList(),
+                            isRequired: true,
+                            onChanged: (val) => setState(() => _selectedType = val),
                           ),
-                          const SizedBox(width: 14),
-                          PrimaryButton(
-                            label: widget.isEditing
-                                ? 'Update Vehicle'
-                                : 'Save Vehicle',
-                            isLoading: _isSaving,
-                            icon: widget.isEditing
-                                ? Icons.check_rounded
-                                : Icons.add_rounded,
-                            onPressed: _handleSubmit,
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+
+                  // Fields 4 & 5: Brand & Model
+                  if (isCompact) ...[
+                    LabeledFormField(
+                      label: 'Manufacturer / Brand',
+                      controller: _brandController,
+                      hintText: 'e.g., Volvo, Scania, Mercedes-Benz',
+                      isRequired: true,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Brand is required' : null,
+                    ),
+                    const SizedBox(height: 20),
+                    LabeledFormField(
+                      label: 'Vehicle Model',
+                      controller: _modelController,
+                      hintText: 'e.g., FH16 750, Sprinter 314',
+                      isRequired: true,
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Model is required' : null,
+                    ),
+                  ] else ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: LabeledFormField(
+                            label: 'Manufacturer / Brand',
+                            controller: _brandController,
+                            hintText: 'e.g., Volvo, Scania, Mercedes-Benz',
+                            isRequired: true,
+                            validator: (v) => (v == null || v.trim().isEmpty) ? 'Brand is required' : null,
                           ),
-                        ],
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: LabeledFormField(
+                            label: 'Vehicle Model',
+                            controller: _modelController,
+                            hintText: 'e.g., FH16 750, Sprinter 314',
+                            isRequired: true,
+                            validator: (v) => (v == null || v.trim().isEmpty) ? 'Model is required' : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+
+                  // Field 6: Status & Driver Assignment
+                  if (isCompact) ...[
+                    LabeledDropdown<String>(
+                      label: 'Operational Status',
+                      value: _selectedStatus,
+                      items: Vehicle.standardStatuses
+                          .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                          .toList(),
+                      isRequired: true,
+                      onChanged: (val) => setState(() => _selectedStatus = val),
+                    ),
+                    const SizedBox(height: 20),
+                    _buildDriverSelect(vmsState),
+                  ] else ...[
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: LabeledDropdown<String>(
+                            label: 'Operational Status',
+                            value: _selectedStatus,
+                            items: Vehicle.standardStatuses
+                                .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                                .toList(),
+                            isRequired: true,
+                            onChanged: (val) => setState(() => _selectedStatus = val),
+                          ),
+                        ),
+                        const SizedBox(width: 20),
+                        Expanded(
+                          child: _buildDriverSelect(vmsState),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 32),
+
+                  // Actions: Save / Update & Cancel
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      OutlinedButton(
+                        onPressed: _isSaving ? null : widget.onCancel,
+                        style: OutlinedButton.styleFrom(
+                          side: const BorderSide(color: AppColors.border),
+                          foregroundColor: AppColors.charcoal,
+                          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                        ),
+                        child: const Text('Cancel'),
+                      ),
+                      const SizedBox(width: 14),
+                      PrimaryButton(
+                        label: widget.isEditing ? 'Save Changes' : 'Register Asset',
+                        icon: widget.isEditing ? Icons.check_rounded : Icons.add_rounded,
+                        isLoading: _isSaving,
+                        onPressed: _handleSubmit,
                       ),
                     ],
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // --- Field Builders with strict Charcoal labels & Red validation ---
-
-  Widget _buildVehicleNumberField() {
-    return LabeledFormField(
-      label: 'Vehicle Number',
-      isRequired: true,
-      controller: _vehicleNumberController,
-      hintText: 'e.g. STK-8421 or ABC-1234',
-      textCapitalization: TextCapitalization.characters,
-      validator: (val) {
-        if (val == null || val.trim().isEmpty) {
-          return 'Vehicle Number is required';
-        }
-        if (val.trim().length < 3) {
-          return 'Vehicle Number must be at least 3 characters';
-        }
-        return null;
-      },
-    );
-  }
-
-  Widget _buildCompanyField() {
-    return LabeledFormField(
-      label: 'Company',
-      isRequired: true,
-      controller: _companyController,
-      hintText: 'e.g. Stark Logistics or Apex Fleet Corp',
-      validator: (val) {
-        if (val == null || val.trim().isEmpty) {
-          return 'Company is required';
-        }
-        return null;
-      },
-    );
-  }
-
-  Widget _buildTypeDropdown() {
-    return LabeledDropdown<String>(
-      label: 'Vehicle Type',
-      isRequired: true,
-      value: _selectedType,
-      items: Vehicle.standardTypes.map((type) {
-        return DropdownMenuItem(
-          value: type,
-          child: Text(type),
-        );
-      }).toList(),
-      onChanged: (val) => setState(() => _selectedType = val),
-      validator: (val) {
-        if (val == null || val.isEmpty) {
-          return 'Vehicle Type is required';
-        }
-        return null;
-      },
-    );
-  }
-
-  Widget _buildBrandField() {
-    return LabeledFormField(
-      label: 'Brand',
-      isRequired: true,
-      controller: _brandController,
-      hintText: 'e.g. Toyota, Volvo, Ford, Mercedes-Benz',
-      validator: (val) {
-        if (val == null || val.trim().isEmpty) {
-          return 'Brand is required';
-        }
-        return null;
-      },
-    );
-  }
-
-  Widget _buildModelField() {
-    return LabeledFormField(
-      label: 'Model',
-      isRequired: true,
-      controller: _modelController,
-      hintText: 'e.g. F-150, Hilux, Sprinter 314',
-      validator: (val) {
-        if (val == null || val.trim().isEmpty) {
-          return 'Model is required';
-        }
-        return null;
-      },
-    );
-  }
-
-  Widget _buildStatusDropdown() {
-    return LabeledDropdown<String>(
-      label: 'Status',
-      isRequired: true,
-      value: _selectedStatus,
-      items: Vehicle.standardStatuses.map((status) {
-        return DropdownMenuItem(
-          value: status,
-          child: Row(
-            children: [
-              Container(
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  color: status == 'Active'
-                      ? AppColors.green
-                      : AppColors.neutralStatusText,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(status),
-            ],
+  Widget _buildDriverSelect(VmsState vmsState) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Assigned Fleet Driver',
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.charcoal),
+        ),
+        const SizedBox(height: 6),
+        DropdownButtonFormField<String?>(
+          value: _selectedDriverId,
+          decoration: InputDecoration(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
+            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: AppColors.border)),
           ),
-        );
-      }).toList(),
-      onChanged: (val) => setState(() => _selectedStatus = val),
-      validator: (val) {
-        if (val == null || val.isEmpty) {
-          return 'Status is required';
-        }
-        return null;
-      },
+          items: [
+            const DropdownMenuItem<String?>(value: null, child: Text('No Driver Assigned (Unassigned)')),
+            ...vmsState.drivers.map((d) => DropdownMenuItem<String?>(value: d.id, child: Text('${d.name} (${d.licenseNumber})'))),
+          ],
+          onChanged: (val) => setState(() => _selectedDriverId = val),
+        ),
+      ],
     );
   }
 }
