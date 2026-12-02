@@ -293,17 +293,19 @@ class _AppShellState extends State<AppShell> {
                   icon: const Icon(
                     Icons.logout_rounded,
                     size: 16,
-                    color: Color(0xFFD6E4F0),
+                    color: Colors.black,
                   ),
                   label: const Text(
                     'Sign Out',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: Color(0xFFD6E4F0),
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black,
                     ),
                   ),
                   style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.black,
+                    backgroundColor: AppColors.white,
                     side: const BorderSide(color: Color(0xFF3B72A4), width: 1),
                     padding: const EdgeInsets.symmetric(vertical: 10),
                     shape: RoundedRectangleBorder(

@@ -33,7 +33,7 @@ class VehicleDocument {
   });
 
   bool get isPermanentRegistration => documentType == 'REGISTRATION';
-  bool get requiresRenewAndExpiry => documentType == 'TAX_TOKEN' || documentType == 'INSURANCE' || documentType == 'FITNESS_CERTIFICATE';
+  bool get requiresExpiry => documentType == 'TAX_TOKEN' || documentType == 'INSURANCE' || documentType == 'FITNESS_CERTIFICATE';
 
   bool get isExpired => isPermanentRegistration ? false : expiryStatus == 'EXPIRED';
   bool get isExpiringSoon => isPermanentRegistration ? false : expiryStatus == 'EXPIRING_SOON';

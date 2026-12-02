@@ -497,7 +497,7 @@ class FleetModals {
                   .toString()
                   .toUpperCase();
               final isPermanent = activeType == 'REGISTRATION';
-              final requiresDates = activeType == 'TAX_TOKEN' ||
+              final requiresExpiry = activeType == 'TAX_TOKEN' ||
                   activeType == 'INSURANCE' ||
                   activeType == 'FITNESS_CERTIFICATE';
 
@@ -543,7 +543,6 @@ class FleetModals {
                   label: 'Renew Date',
                   type: ModalFieldType.date,
                   value: doc?.renewDate,
-                  required: requiresDates,
                   visibleInView: !isPermanent,
                   visibleInEdit: !isPermanent,
                 ),
@@ -552,7 +551,7 @@ class FleetModals {
                   label: 'Expiry Date',
                   type: ModalFieldType.date,
                   value: doc?.expiryDate,
-                  required: requiresDates,
+                  required: requiresExpiry,
                   visibleInView: !isPermanent,
                   visibleInEdit: !isPermanent,
                   valueColor: doc?.isExpired == true
@@ -589,7 +588,7 @@ class FleetModals {
 
               final docType = (values['documentType'] ?? 'REGISTRATION').toString().toUpperCase();
               final isPermanent = docType == 'REGISTRATION';
-              final requiresDates = docType == 'TAX_TOKEN' ||
+              final requiresExpiry = docType == 'TAX_TOKEN' ||
                   docType == 'INSURANCE' ||
                   docType == 'FITNESS_CERTIFICATE';
 
@@ -597,8 +596,8 @@ class FleetModals {
               final renewDate = isPermanent ? null : values['renewDate'] as DateTime?;
               final expiryDate = isPermanent ? null : values['expiryDate'] as DateTime?;
 
-              if (requiresDates && (renewDate == null || expiryDate == null)) {
-                throw Exception('${VehicleDocument.formatDocumentType(docType)} requires both Renew Date and Expiry Date.');
+              if (requiresExpiry && expiryDate == null) {
+                throw Exception('${VehicleDocument.formatDocumentType(docType)} requires an Expiry Date.');
               }
               _validateDateOrder(renewDate, expiryDate, 'Expiry Date', 'Renew Date');
 

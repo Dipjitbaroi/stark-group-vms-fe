@@ -808,4 +808,53 @@ void main() {
     await tester.pumpAndSettle();
     expect(removed, isTrue);
   });
+
+  testWidgets('Document modal treats Renew Date as optional and Expiry Date as required for Tax, Insurance, and Fitness',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() => tester.view.resetPhysicalSize());
+
+    final vmsState = VmsState();
+    for (final type in const ['TAX_TOKEN', 'INSURANCE', 'FITNESS_CERTIFICATE']) {
+      final doc = VehicleDocument(
+        id: '50',
+        vehicleId: '1',
+        vehicleNumber: 'STK-8421',
+        documentType: type,
+        documentNumber: 'REF-1',
+        fileUrl: 'https://storage.cloud.com/doc.pdf',
+        expiryDate: DateTime(2027, 1, 1),
+        createdAt: DateTime.now(),
+      );
+
+      await tester.pumpWidget(
+        VmsScope(
+          state: vmsState,
+          child: MaterialApp(
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => ElevatedButton(
+                  onPressed: () => FleetModals.showDocument(context, doc),
+                  child: const Text('Open Doc'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Doc'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.edit_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Renew Date'), findsOneWidget);
+      expect(find.text('Renew Date *'), findsNothing);
+      expect(find.text('Expiry Date *'), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close_rounded).first);
+      await tester.pumpAndSettle();
+    }
+  });
 }

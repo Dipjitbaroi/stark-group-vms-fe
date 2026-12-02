@@ -66,7 +66,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 1. Live Control Header Bar
-            _buildTopControlStrip(state, summary, isMobile),
+            _buildTopControlStrip(state, isMobile),
             const SizedBox(height: 16),
 
             // 2. Primary Dynamic KPI Cards
@@ -140,9 +140,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   // --- 1. TOP CONTROL BAR ---
-  Widget _buildTopControlStrip(VmsState state, DashboardSummary s, bool isMobile) {
-    final hasUrgentAlerts = s.expiredDocumentsCount > 0 || s.expiredDriverLicensesCount > 0;
-
+  Widget _buildTopControlStrip(VmsState state, bool isMobile) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
@@ -153,63 +151,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: Wrap(
         spacing: 12,
         runSpacing: 10,
-        alignment: WrapAlignment.spaceBetween,
+        alignment: WrapAlignment.end,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: state.isLoadingDashboard ? AppColors.amber : AppColors.green,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      state.isLoadingDashboard
-                          ? 'Syncing live fleet analytics...'
-                          : 'Live Fleet Analytics (${s.totalVehicles} vehicles • ${s.totalDocuments} docs)',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.charcoal),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              if (hasUrgentAlerts)
-                InkWell(
-                  onTap: widget.onNavigateToDocuments ?? widget.onNavigateToVehicles,
-                  borderRadius: BorderRadius.circular(12),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: AppColors.redBackground,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.redBorder),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.warning_amber_rounded, size: 13, color: AppColors.red),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${s.expiredDocumentsCount + s.expiredDriverLicensesCount} Expired',
-                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.red),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
