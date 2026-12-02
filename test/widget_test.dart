@@ -416,6 +416,7 @@ void main() {
     expect(find.text('Compliance by Document Type'), findsOneWidget);
     expect(find.text('Urgent Expiry & Compliance Queue'), findsOneWidget);
     expect(find.text('Maintenance & Spend Ledger'), findsOneWidget);
+    expect(find.byType(Checkbox), findsNothing);
 
     // Interactive chart toggles (scroll into view for below-the-fold sections)
     await tester.tap(find.text('Pie').first);

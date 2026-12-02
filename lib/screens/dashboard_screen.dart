@@ -737,31 +737,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    return _responsiveDataTable(
-      DataTable(
-        headingRowHeight: 38,
-        dataRowMinHeight: 44,
-        dataRowMaxHeight: 54,
-        columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(AppColors.softGray),
-        columns: const [
-          DataColumn(label: Text('VEHICLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('DOCUMENT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('EXPIRY DATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-        ],
-        rows: docs.map((d) {
-          return DataRow(
-            onSelectChanged: (_) => FleetModals.showDocument(context, d),
-            cells: [
-              DataCell(Text(d.vehicleNumber ?? '#${d.vehicleId}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.deepBlue))),
-              DataCell(Text(VehicleDocument.formatDocumentType(d.documentType), style: const TextStyle(fontSize: 12, color: AppColors.charcoal))),
-              DataCell(Text(d.expiryDate != null ? d.expiryDate!.toIso8601String().substring(0, 10) : 'N/A', style: const TextStyle(fontSize: 12))),
-              DataCell(DocumentExpiryBadge(status: d.expiryStatus, daysUntilExpiry: d.daysUntilExpiry)),
-            ],
-          );
-        }).toList(),
-      ),
+    return _buildDashboardDataTable(
+      columns: const [
+        DataColumn(label: Text('VEHICLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('DOCUMENT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('EXPIRY DATE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+      ],
+      rows: docs.map((d) {
+        return DataRow(
+          onSelectChanged: (_) => FleetModals.showDocument(context, d),
+          cells: [
+            DataCell(Text(d.vehicleNumber ?? '#${d.vehicleId}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.deepBlue))),
+            DataCell(Text(VehicleDocument.formatDocumentType(d.documentType), style: const TextStyle(fontSize: 12, color: AppColors.charcoal))),
+            DataCell(Text(d.expiryDate != null ? d.expiryDate!.toIso8601String().substring(0, 10) : 'N/A', style: const TextStyle(fontSize: 12))),
+            DataCell(DocumentExpiryBadge(status: d.expiryStatus, daysUntilExpiry: d.daysUntilExpiry)),
+          ],
+        );
+      }).toList(),
     );
   }
 
@@ -779,44 +772,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    return _responsiveDataTable(
-      DataTable(
-        headingRowHeight: 38,
-        dataRowMinHeight: 44,
-        dataRowMaxHeight: 54,
-        columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(AppColors.softGray),
-        columns: const [
-          DataColumn(label: Text('DRIVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('LICENSE #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('EXPIRY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('HEALTH', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-        ],
-        rows: drivers.map((dr) {
-          final isExp = dr.isLicenseExpired;
-          return DataRow(
-            onSelectChanged: (_) => FleetModals.showDriver(context, dr),
-            cells: [
-              DataCell(Text(dr.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.charcoal))),
-              DataCell(Text(dr.licenseNumber, style: const TextStyle(fontSize: 12))),
-              DataCell(Text(dr.licenseExpiryDate != null ? dr.licenseExpiryDate!.toIso8601String().substring(0, 10) : 'N/A', style: const TextStyle(fontSize: 12))),
-              DataCell(
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: isExp ? AppColors.redBackground : AppColors.amberBackground,
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isExp ? 'EXPIRED' : 'EXPIRING SOON',
-                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isExp ? AppColors.red : AppColors.amber),
-                  ),
+    return _buildDashboardDataTable(
+      columns: const [
+        DataColumn(label: Text('DRIVER', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('LICENSE #', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('EXPIRY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('HEALTH', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+      ],
+      rows: drivers.map((dr) {
+        final isExp = dr.isLicenseExpired;
+        return DataRow(
+          onSelectChanged: (_) => FleetModals.showDriver(context, dr),
+          cells: [
+            DataCell(Text(dr.name, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.charcoal))),
+            DataCell(Text(dr.licenseNumber, style: const TextStyle(fontSize: 12))),
+            DataCell(Text(dr.licenseExpiryDate != null ? dr.licenseExpiryDate!.toIso8601String().substring(0, 10) : 'N/A', style: const TextStyle(fontSize: 12))),
+            DataCell(
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: isExp ? AppColors.redBackground : AppColors.amberBackground,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  isExp ? 'EXPIRED' : 'EXPIRING SOON',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isExp ? AppColors.red : AppColors.amber),
                 ),
               ),
-            ],
-          );
-        }).toList(),
-      ),
+            ),
+          ],
+        );
+      }).toList(),
     );
   }
 
@@ -848,60 +834,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    return _responsiveDataTable(
-      DataTable(
-        headingRowHeight: 38,
-        dataRowMinHeight: 44,
-        dataRowMaxHeight: 54,
-        columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(AppColors.softGray),
-        columns: const [
-          DataColumn(label: Text('VEHICLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('SERVICE & VENDOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('COST', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-        ],
-        rows: records.map((m) {
-          return DataRow(
-            onSelectChanged: (_) => FleetModals.showMaintenance(context, m),
-            cells: [
-              DataCell(Text(m.vehicleNumber ?? '#${m.vehicleId}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.deepBlue))),
-              DataCell(
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(m.maintenanceType, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
-                    Text('${m.workshopVendor} • ${m.serviceDate.toIso8601String().substring(0, 10)}', style: const TextStyle(fontSize: 10, color: AppColors.charcoalSecondary)),
-                  ],
-                ),
+    return _buildDashboardDataTable(
+      columns: const [
+        DataColumn(label: Text('VEHICLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('SERVICE & VENDOR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('COST', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('STATUS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+      ],
+      rows: records.map((m) {
+        return DataRow(
+          onSelectChanged: (_) => FleetModals.showMaintenance(context, m),
+          cells: [
+            DataCell(Text(m.vehicleNumber ?? '#${m.vehicleId}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.deepBlue))),
+            DataCell(
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(m.maintenanceType, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
+                  Text('${m.workshopVendor} • ${m.serviceDate.toIso8601String().substring(0, 10)}', style: const TextStyle(fontSize: 10, color: AppColors.charcoalSecondary)),
+                ],
               ),
-              DataCell(Text('\$${m.cost.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-              DataCell(
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                  decoration: BoxDecoration(
+            ),
+            DataCell(Text('\$${m.cost.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+            DataCell(
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: m.isCompleted
+                      ? AppColors.greenBackground
+                      : (m.isInProgress ? AppColors.purpleBackground : AppColors.amberBackground),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  m.status,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
                     color: m.isCompleted
-                        ? AppColors.greenBackground
-                        : (m.isInProgress ? AppColors.purpleBackground : AppColors.amberBackground),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    m.status,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: m.isCompleted
-                          ? AppColors.green
-                          : (m.isInProgress ? AppColors.purple : AppColors.amber),
-                    ),
+                        ? AppColors.green
+                        : (m.isInProgress ? AppColors.purple : AppColors.amber),
                   ),
                 ),
               ),
-            ],
-          );
-        }).toList(),
-      ),
+            ),
+          ],
+        );
+      }).toList(),
     );
   }
 
@@ -915,51 +894,57 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
 
-    return _responsiveDataTable(
-      DataTable(
-        headingRowHeight: 38,
-        dataRowMinHeight: 44,
-        dataRowMaxHeight: 54,
-        columnSpacing: 16,
-        headingRowColor: WidgetStateProperty.all(AppColors.softGray),
-        columns: const [
-          DataColumn(label: Text('VEHICLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('MODEL / COMPANY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('JOBS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-          DataColumn(label: Text('TOTAL SPEND', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
-        ],
-        rows: stats.map((st) {
-          return DataRow(
-            onSelectChanged: (_) {
-              final vehicle = state.allVehicles.where((v) => v.id == st.vehicleId).firstOrNull;
-              if (vehicle != null) {
-                FleetModals.showVehicle(context, vehicle);
-              } else {
-                widget.onNavigateToVehicles();
-              }
-            },
-            cells: [
-              DataCell(Text(st.vehicleNumber, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.deepBlue))),
-              DataCell(
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(st.brandModel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
-                    Text(st.company, style: const TextStyle(fontSize: 10, color: AppColors.charcoalSecondary)),
-                  ],
-                ),
+    return _buildDashboardDataTable(
+      columns: const [
+        DataColumn(label: Text('VEHICLE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('MODEL / COMPANY', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('JOBS', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+        DataColumn(label: Text('TOTAL SPEND', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+      ],
+      rows: stats.map((st) {
+        return DataRow(
+          onSelectChanged: (_) {
+            final vehicle = state.allVehicles.where((v) => v.id == st.vehicleId).firstOrNull;
+            if (vehicle != null) {
+              FleetModals.showVehicle(context, vehicle);
+            } else {
+              widget.onNavigateToVehicles();
+            }
+          },
+          cells: [
+            DataCell(Text(st.vehicleNumber, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.deepBlue))),
+            DataCell(
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(st.brandModel, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.charcoal)),
+                  Text(st.company, style: const TextStyle(fontSize: 10, color: AppColors.charcoalSecondary)),
+                ],
               ),
-              DataCell(Text('${st.jobCount}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
-              DataCell(Text('\$${st.totalCost.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.purple))),
-            ],
-          );
-        }).toList(),
-      ),
+            ),
+            DataCell(Text('${st.jobCount}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+            DataCell(Text('\$${st.totalCost.toStringAsFixed(0)}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: AppColors.purple))),
+          ],
+        );
+      }).toList(),
     );
   }
 
-  Widget _responsiveDataTable(DataTable table) {
+  Widget _buildDashboardDataTable({
+    required List<DataColumn> columns,
+    required List<DataRow> rows,
+  }) {
+    final table = DataTable(
+      showCheckboxColumn: false,
+      headingRowHeight: 38,
+      dataRowMinHeight: 44,
+      dataRowMaxHeight: 54,
+      columnSpacing: 16,
+      headingRowColor: WidgetStateProperty.all(AppColors.softGray),
+      columns: columns,
+      rows: rows,
+    );
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
