@@ -470,11 +470,37 @@ class _DriverManagementScreenState extends State<DriverManagementScreen> {
   void _confirmDeleteDriver(BuildContext context, Driver driver) async {
     final messenger = ScaffoldMessenger.of(context);
     final state = VmsScope.of(context);
+
+    if (driver.hasAssignedVehicle) {
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cannot Delete Assigned Driver'),
+          content: Text(
+            'Driver ${driver.name} is currently assigned to vehicle ${driver.assignedVehicleNumber}. Unassign the driver from the vehicle before deleting.',
+          ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.deepBlue,
+                foregroundColor: AppColors.white,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Delete Driver: ${driver.name}?'),
-        content: Text('Are you sure you want to remove driver ${driver.name} (${driver.licenseNumber}) from the fleet registry? Any assigned vehicle will be unassigned.'),
+        content: Text(
+          'Are you sure you want to remove driver ${driver.name} (${driver.licenseNumber}) from the fleet registry?',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
           ElevatedButton(

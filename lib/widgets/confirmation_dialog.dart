@@ -94,7 +94,7 @@ class ConfirmationDialog extends StatelessWidget {
                     ),
                     TextSpan(
                       text:
-                          ' (${vehicle.brand} ${vehicle.model} - ${vehicle.company})? This action will immediately remove the record from mock state.',
+                          ' (${vehicle.brand} ${vehicle.model} - ${vehicle.company})? This action will permanently remove the vehicle record.',
                     ),
                   ],
                 ),

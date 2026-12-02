@@ -619,7 +619,17 @@ class _UnifiedRecordModalState extends State<UnifiedRecordModal>
                     }
                     return;
                   }
-                  setState(() => _pickedFile = PickedFilePayload(bytes, file.name));
+                  const maxUploadBytes = 10 * 1024 * 1024;
+                  if (bytes.length > maxUploadBytes) {
+                    if (mounted) {
+                      setState(() => _errorMessage = 'File size exceeds the 10MB upload limit.');
+                    }
+                    return;
+                  }
+                  setState(() {
+                    _errorMessage = null;
+                    _pickedFile = PickedFilePayload(bytes, file.name);
+                  });
                 }
               },
               icon: const Icon(Icons.upload_file_rounded, size: 17),

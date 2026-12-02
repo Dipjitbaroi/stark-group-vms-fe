@@ -42,6 +42,37 @@ class _VehicleListScreenState extends State<VehicleListScreen> {
   void _confirmDelete(BuildContext context, Vehicle vehicle) async {
     final messenger = ScaffoldMessenger.of(context);
     final state = VmsScope.of(context);
+
+    final hasDriver = vehicle.hasDriver;
+    final hasDocs = vehicle.documentCount > 0;
+    if (hasDriver || hasDocs) {
+      final blockerReason = (hasDriver && hasDocs)
+          ? 'has an assigned driver (${vehicle.driverName}) and ${vehicle.documentCount} attached document(s)'
+          : (hasDriver
+              ? 'has an assigned driver (${vehicle.driverName})'
+              : 'still has ${vehicle.documentCount} attached document(s)');
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Cannot Delete Vehicle'),
+          content: Text(
+            'Vehicle ${vehicle.vehicleNumber} $blockerReason. Remove documents and unassign the driver before deleting.',
+          ),
+          actions: [
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.deepBlue,
+                foregroundColor: AppColors.white,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+
     final confirmed = await ConfirmationDialog.show(context, vehicle);
     if (confirmed == true && mounted) {
       try {
