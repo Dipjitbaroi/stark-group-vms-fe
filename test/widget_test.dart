@@ -797,6 +797,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(FullSizeAttachmentDialog), findsOneWidget);
     expect(find.text('Format: PDF'), findsOneWidget);
+    expect(find.byIcon(Icons.download_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.copy_rounded), findsNothing);
 
     // Close preview dialog
     await tester.tap(find.byIcon(Icons.close_rounded).last);

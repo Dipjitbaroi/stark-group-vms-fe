@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../theme/app_colors.dart';
+import '../utils/download_file.dart';
 import '../utils/open_external_url.dart';
 
 /// Descriptor for an attached document or local picked file rendered inside [AttachmentTileGrid].
@@ -389,23 +390,14 @@ class FullSizeAttachmentDialog extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (item.hasUrl) ...[
-                    IconButton(
-                      tooltip: 'Copy Link',
-                      icon: const Icon(Icons.copy_rounded, size: 18, color: AppColors.charcoalSecondary),
-                      onPressed: () {
-                        Clipboard.setData(ClipboardData(text: item.url!));
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('File link copied')),
-                        );
-                      },
-                    ),
+                  if (item.hasUrl || item.hasLocalBytes)
+                    _DownloadAttachmentButton(item: item),
+                  if (item.hasUrl)
                     IconButton(
                       tooltip: 'Open in New Tab',
                       icon: const Icon(Icons.open_in_new_rounded, size: 19, color: AppColors.deepBlue),
                       onPressed: () => openExternalUrl(item.url!),
                     ),
-                  ],
                   IconButton(
                     tooltip: 'Close',
                     icon: const Icon(Icons.close_rounded, size: 20, color: AppColors.charcoalSecondary),
@@ -525,6 +517,61 @@ class FullSizeAttachmentDialog extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _DownloadAttachmentButton extends StatefulWidget {
+  final AttachmentItem item;
+
+  const _DownloadAttachmentButton({required this.item});
+
+  @override
+  State<_DownloadAttachmentButton> createState() => _DownloadAttachmentButtonState();
+}
+
+class _DownloadAttachmentButtonState extends State<_DownloadAttachmentButton> {
+  bool _isDownloading = false;
+
+  Future<void> _handleDownload() async {
+    if (_isDownloading) return;
+    setState(() => _isDownloading = true);
+    try {
+      final downloaded = await downloadAttachmentFile(
+        url: widget.item.url,
+        localBytes: widget.item.localBytes,
+        fileName: widget.item.displayName,
+      );
+      if (!downloaded && widget.item.hasUrl) {
+        final opened = openExternalUrl(widget.item.url!);
+        if (!opened && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Download not supported on this platform')),
+          );
+        }
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isDownloading = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      tooltip: 'Download',
+      icon: _isDownloading
+          ? const SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: AppColors.deepBlue,
+              ),
+            )
+          : const Icon(Icons.download_rounded, size: 19, color: AppColors.deepBlue),
+      onPressed: _isDownloading ? null : _handleDownload,
     );
   }
 }
