@@ -17,6 +17,8 @@ class LabeledFormField extends StatelessWidget {
   final ValueChanged<String>? onFieldSubmitted;
   final TextCapitalization textCapitalization;
   final int maxLines;
+  final Color? fillColor;
+  final Color? borderColor;
 
   const LabeledFormField({
     super.key,
@@ -33,6 +35,8 @@ class LabeledFormField extends StatelessWidget {
     this.onFieldSubmitted,
     this.textCapitalization = TextCapitalization.none,
     this.maxLines = 1,
+    this.fillColor,
+    this.borderColor,
   });
 
   @override
@@ -88,7 +92,7 @@ class LabeledFormField extends StatelessWidget {
             prefixIcon: prefixIcon,
             suffixIcon: suffixIcon,
             filled: true,
-            fillColor: AppColors.white,
+            fillColor: fillColor ?? AppColors.white,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
               vertical: 12,
@@ -99,11 +103,11 @@ class LabeledFormField extends StatelessWidget {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.border, width: 1),
+              borderSide: BorderSide(color: borderColor ?? AppColors.border, width: 1),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),
-              borderSide: const BorderSide(color: AppColors.border, width: 1),
+              borderSide: BorderSide(color: borderColor ?? AppColors.border, width: 1),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(8),

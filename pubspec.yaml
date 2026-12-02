@@ -23,3 +23,5 @@ flutter:
   uses-material-design: true
   assets:
     - .env
+    - asset/fleet_white_bg_extended.jpeg
+    - asset/fleet_white_bg_mobile.jpeg

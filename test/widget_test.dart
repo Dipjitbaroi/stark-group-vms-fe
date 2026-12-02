@@ -51,6 +51,40 @@ void main() {
 
     expect(find.text('Stark Group VMS'), findsWidgets);
     expect(find.text('Sign In to VMS'), findsWidgets);
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(Image), findsOneWidget);
+  });
+
+  testWidgets('LoginScreen adapts cleanly across desktop, tablet, mobile, and short landscape viewports',
+      (WidgetTester tester) async {
+    const viewports = <Size>[
+      Size(1280, 800),
+      Size(768, 1024),
+      Size(360, 740),
+      Size(640, 360),
+    ];
+
+    for (final size in viewports) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+
+      await tester.pumpWidget(const VmsApp());
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Stark Group VMS'), findsOneWidget);
+      expect(find.text('Sign In to VMS'), findsOneWidget);
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      final image = tester.widget<Image>(find.byType(Image));
+      final assetImage = image.image as AssetImage;
+      expect(
+        assetImage.assetName,
+        size.width >= 700 || size.width > size.height
+            ? 'asset/fleet_white_bg_extended.jpeg'
+            : 'asset/fleet_white_bg_mobile.jpeg',
+      );
+    }
+    tester.view.resetPhysicalSize();
   });
 
   testWidgets('StatusBadge renders Active, Inactive, and Maintenance correctly', (WidgetTester tester) async {
